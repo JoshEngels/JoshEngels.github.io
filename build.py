@@ -652,11 +652,12 @@ def process_hiking_photos(photos_dir: str = "src/hiking_photos",
     return group_data
 
 
-def copy_chess(src_dir: str = "src", out_dir: str = "out"):
-    src_chess_dir = os.path.join(src_dir, "chess")
-    dst_chess_dir = os.path.join(out_dir, "chess")
-    if os.path.exists(src_chess_dir):
-        shutil.copytree(src_chess_dir, dst_chess_dir, dirs_exist_ok=True)
+def copy_standalone_page(name: str, src_dir: str = "src", out_dir: str = "out"):
+    """Copy a self-contained page directory (src/<name>) through untouched."""
+    src_page_dir = os.path.join(src_dir, name)
+    dst_page_dir = os.path.join(out_dir, name)
+    if os.path.exists(src_page_dir):
+        shutil.copytree(src_page_dir, dst_page_dir, dirs_exist_ok=True)
 
 
 def main():
@@ -665,7 +666,8 @@ def main():
     copy_css()
     copy_favicons()
     copy_images_2()
-    copy_chess()
+    copy_standalone_page("chess")
+    copy_standalone_page("risk_report_plot")
     generate_external_link_redirects()
     generate_talk_pages()
 

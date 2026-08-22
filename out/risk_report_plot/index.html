@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Risk Report Aug 2026 — claim graph</title>
+  <style>
+:root {
+  --bg: #fbfaf8;
+  --panel: #ffffff;
+  --panel-2: #f4f2ee;
+  --ink: #1c1a17;
+  --ink-2: #4a4640;
+  --ink-3: #7d776e;
+  --line: #e2ded6;
+  --line-2: #cec9bf;
+  --accent: #b8603a;
+  --accent-soft: #f2e4dc;
+  --radius: 10px;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --head-h: 52px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16161a;
+    --panel: #1e1e23;
+    --panel-2: #26262c;
+    --ink: #eceae6;
+    --ink-2: #b6b2ab;
+    --ink-3: #85807a;
+    --line: #32323a;
+    --line-2: #43434d;
+    --accent: #e08a5c;
+    --accent-soft: #3a2a22;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.6;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.muted { color: var(--ink-3); }
+.small { font-size: 12.5px; }
+
+/* ---------------------------------------------------------------- header */
+header.site {
+  height: var(--head-h);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  display: flex; align-items: center;
+}
+.hwrap {
+  width: 100%; padding: 0 18px;
+  display: flex; align-items: center; gap: 18px;
+}
+.brand { font-weight: 650; letter-spacing: -0.01em; font-size: 14.5px; }
+.brand span { color: var(--ink-3); font-weight: 400; }
+.hmeta { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+
+/* ----------------------------------------------------------------- bits */
+.kicker {
+  font-family: var(--mono); font-size: 10.5px; text-transform: uppercase;
+  letter-spacing: 0.1em; color: var(--ink-3); margin: 13px 0 6px;
+}
+.kicker:first-child { margin-top: 0; }
+
+blockquote {
+  margin: 10px 0; padding: 10px 14px;
+  border-left: 3px solid var(--line-2); background: var(--panel-2);
+  border-radius: 0 8px 8px 0;
+  font-family: var(--serif); font-size: 13.5px; color: var(--ink-2);
+}
+.pill {
+  display: inline-block; padding: 2px 8px; border-radius: 20px;
+  font-size: 10.5px; font-family: var(--mono); font-weight: 600;
+  letter-spacing: 0.02em; white-space: nowrap;
+}
+.tag {
+  display: inline-block; padding: 1.5px 7px; border-radius: 5px;
+  font-size: 10.5px; font-family: var(--mono);
+  background: var(--panel-2); color: var(--ink-2); border: 1px solid var(--line);
+}
+.risk-term {
+  font-family: var(--serif); font-style: italic; font-size: 12.5px;
+  background: var(--accent-soft); color: var(--accent);
+  padding: 1px 7px; border-radius: 5px; font-weight: 600;
+}
+.caveat {
+  margin-top: 12px; padding: 9px 12px; border-radius: 8px;
+  background: var(--accent-soft); font-size: 12.5px; color: var(--ink-2);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.caveat b { color: var(--accent); }
+
+ul.ev { list-style: none; padding: 0; margin: 8px 0 0; }
+ul.ev li {
+  display: flex; gap: 8px; align-items: flex-start;
+  padding: 6px 0; border-top: 1px dashed var(--line);
+  font-size: 12.5px; color: var(--ink-2); line-height: 1.5;
+}
+ul.ev li .pill { flex: 0 0 auto; margin-top: 1px; }
+
+/* ---------------------------------------------------------------- layout */
+.graph-page {
+  display: flex;
+  height: calc(100vh - var(--head-h));
+  overflow: hidden;
+}
+#stage { flex: 1 1 auto; position: relative; overflow: hidden; min-width: 0; }
+#svg { width: 100%; height: 100%; display: block; cursor: grab; }
+#svg.drag { cursor: grabbing; }
+
+/* -------------------------------------------------------------- controls */
+.controls {
+  position: absolute; top: 14px; left: 14px; z-index: 10;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 12px 14px; width: 244px;
+  box-shadow: 0 2px 14px rgba(0,0,0,.07);
+}
+.controls.collapsed { width: auto; padding: 6px; }
+.controls.collapsed #ctlBody { display: none; }
+
+.ctl-collapse {
+  position: absolute; top: 6px; right: 8px;
+  width: 20px; height: 20px; line-height: 1; padding: 0;
+  border: 1px solid var(--line); background: var(--panel);
+  color: var(--ink-3); border-radius: 5px; cursor: pointer; font-size: 13px;
+}
+.controls.collapsed .ctl-collapse { position: static; }
+.ctl-collapse:hover { color: var(--ink); border-color: var(--line-2); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip {
+  font-size: 11px; padding: 3.5px 9px; border-radius: 20px; cursor: pointer;
+  border: 1px solid var(--line-2); background: transparent; color: var(--ink-2);
+  font-family: inherit; user-select: none; transition: all .1s;
+}
+.chip:hover { border-color: var(--ink-3); }
+.chip.on { color: #fff; border-color: transparent; font-weight: 600; background: var(--ink-3); }
+
+.ctl-row {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 12px; color: var(--ink-2); margin-top: 10px; cursor: pointer;
+}
+.ctl-row input { accent-color: var(--accent); margin: 0; }
+
+#wpSel {
+  width: 100%; padding: 5px 7px; border-radius: 7px; font-family: inherit;
+  border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); font-size: 11.5px;
+}
+
+.legend-line { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--ink-2); margin-top: 4px; }
+.legend-line.hint { margin-top: 9px; color: var(--ink-3); font-size: 11px; display: block; }
+.swatch { width: 11px; height: 11px; border-radius: 3px; flex: 0 0 auto; }
+
+/* ----------------------------------------------------------- resize grip */
+#resizer {
+  flex: 0 0 6px; cursor: col-resize; background: var(--line);
+  transition: background .12s;
+}
+#resizer:hover, #resizer.active { background: var(--accent); }
+#resizer.hidden { display: none; }
+
+/* ----------------------------------------------------------------- panel */
+#panel {
+  width: 400px; flex: 0 0 400px;
+  background: var(--panel); border-left: 1px solid var(--line);
+  display: flex; flex-direction: column; min-width: 0;
+}
+#panel.hidden { display: none; }
+
+.panel-bar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+.panel-title {
+  font-family: var(--mono); font-size: 10.5px; text-transform: uppercase;
+  letter-spacing: .1em; color: var(--ink-3);
+}
+
+.panel-close, #panelReopen {
+  margin-left: auto; width: 24px; height: 24px; padding: 0; line-height: 1;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink-3);
+  border-radius: 6px; cursor: pointer; font-size: 14px;
+}
+.panel-close:hover, #panelReopen:hover { color: var(--ink); border-color: var(--line-2); }
+
+#panelReopen {
+  position: absolute; top: 14px; right: 14px; z-index: 10;
+  display: none; box-shadow: 0 2px 10px rgba(0,0,0,.08);
+}
+#panelReopen.show { display: block; }
+
+.panel-body { flex: 1 1 auto; overflow-y: auto; padding: 18px; min-height: 0; }
+[hidden] { display: none !important; }
+.panel-body .empty { color: var(--ink-3); font-size: 13px; }
+.panel-body .empty b { color: var(--ink-2); }
+
+.panel-body h2 { font-size: 16.5px; margin: 0 0 8px; letter-spacing: -0.01em; font-weight: 640; }
+.panel-body h3 { font-size: 12px; margin: 18px 0 6px; font-weight: 650;
+  text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); }
+.panel-body p { margin: 0 0 11px; }
+
+.stmt-card {
+  border: 1px solid var(--line); border-left-width: 3px;
+  border-radius: 8px; padding: 11px 13px; font-size: 13.5px; background: var(--panel-2);
+}
+
+.backlinks { display: flex; flex-direction: column; gap: 6px; }
+.backlink {
+  display: block; padding: 8px 11px; border: 1px solid var(--line);
+  border-radius: 8px; font-size: 12.5px; color: var(--ink-2);
+  background: transparent; cursor: pointer; text-align: left;
+  font-family: inherit; line-height: 1.45; width: 100%;
+}
+.backlink:hover { border-color: var(--line-2); color: var(--ink); text-decoration: none; }
+.backlink .num { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); display: block; }
+
+.gotopage {
+  display: block; width: 100%; margin-top: 16px; padding: 9px 12px;
+  border-radius: 8px; border: 1px solid var(--accent); background: var(--accent-soft);
+  color: var(--accent); font-family: inherit; font-size: 13px; font-weight: 600;
+  cursor: pointer; text-align: center;
+}
+.gotopage:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); text-decoration: none; }
+
+body.resizing { cursor: col-resize; user-select: none; }
+
+/* ----------------------------------------------------------------- graph */
+.node { cursor: pointer; }
+.node rect { transition: opacity .15s; }
+.node text { pointer-events: none; user-select: none; }
+.node.dim { opacity: .13; }
+.node.sel rect:first-of-type { stroke: var(--accent); stroke-width: 2.6; }
+.ev-dot { cursor: help; }
+
+/* All edges are grey. Counterevidence is distinguished by dashes, not colour;
+   the selected subtree is distinguished by contrast, not hue. */
+.edge {
+  fill: none;
+  stroke: var(--line-2); stroke-width: 1.2; opacity: .6;
+  transition: opacity .15s, stroke .15s, stroke-width .15s;
+}
+.edge.weak { stroke-dasharray: 4 3; stroke-width: 1.4; }
+/* connections inside the selected subtree */
+.edge.hi { stroke: var(--ink-2); stroke-width: 2; opacity: 1; }
+.edge.hi.weak { stroke-width: 2.2; }
+.edge.dim { opacity: .05; }
+
+.swatch.dot { border-radius: 50%; width: 9px; height: 9px; opacity: .8; }
+
+@media (max-width: 900px) {
+  .graph-page { flex-direction: column; height: auto; }
+  body { overflow: auto; }
+  #stage { height: 60vh; }
+  #resizer { display: none; }
+  #panel { width: 100% !important; flex: none; border-left: 0; border-top: 1px solid var(--line); height: 60vh; }
+}
+
+  </style>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧭</text></svg>">
+</head>
+<body>
+
+<header class="site">
+  <div class="hwrap">
+    <div class="brand">Risk Report Aug&nbsp;2026 <span>· claim graph</span></div>
+    <div class="hmeta">
+      <span id="counts" class="muted small"></span>
+      <a href="https://www-cdn.anthropic.com/f61d49fa5596956a5dec75fea0e973bf6a6a8378/Redacted%20Risk%20Report%20August%202026%20.pdf" target="_blank" rel="noopener" class="small">Source PDF ↗</a>
+      <a href="https://www.joshengels.com" class="small">joshengels.com</a>
+    </div>
+  </div>
+</header>
+
+<div class="graph-page">
+  <div id="stage">
+    <div class="controls" id="controls">
+      <button class="ctl-collapse" id="ctlToggle" title="Hide controls">–</button>
+
+      <div id="ctlBody">
+        <div class="kicker">Sections</div>
+        <div class="chips" id="secChips"></div>
+
+        <div class="kicker">Depth</div>
+        <div class="chips" id="depthChips">
+          <button class="chip on" data-depth="all">All claims</button>
+          <button class="chip" data-depth="top">Top level only</button>
+        </div>
+
+        <label class="ctl-row"><input type="checkbox" id="lbOnly"> Load-bearing claims only</label>
+        <label class="ctl-row"><input type="checkbox" id="showEv"> Show evidence bubbles</label>
+
+        <div id="evLegend" hidden>
+          <div class="kicker">Evidence</div>
+          <div id="evLegendRows"></div>
+        </div>
+
+        <div class="legend-line hint">Drag to pan · scroll to zoom · click a claim</div>
+      </div>
+    </div>
+
+    <svg id="svg"></svg>
+
+    <button id="panelReopen" title="Show panel">‹</button>
+  </div>
+
+  <div id="resizer" title="Drag to resize"></div>
+
+  <aside id="panel">
+    <div class="panel-bar">
+      <span class="panel-title">Claim</span>
+      <button class="panel-close" id="panelClose" title="Hide panel">›</button>
+    </div>
+
+    <div id="tabClaim" class="panel-body">
+      <div class="empty">
+        <p><b>The argument, drawn.</b> Conclusions sit at the top; every claim is placed
+        directly beneath whatever it supports. Claim 1 and its subclaims sit at the very
+        bottom because almost everything terminates there.</p>
+        <p>Dashed edges are counterevidence — the report's own safety-process failures
+        pointing back at premises used elsewhere in it.</p>
+        <p>Click any claim to lock it. Its subtree stays lit and its connections brighten
+        while everything else dims. Open the report from a claim and that window stays
+        open, following along to the right page as you click through the graph.</p>
+      </div>
+    </div>
+  </aside>
+</div>
+<script type="application/json" id="graph-data">{"nodes":[{"id":"m1","num":"Claim 1","title":"Models are unlikely to have strong covert capabilities","statement":"Models are unlikely to have strong covert capabilities. Moreover, less capable prior models are very unlikely to have such capabilities.","section":"misalignment","tier":1,"rating":"unlikely","risk_term":null,"strength":"moderate","load_bearing":true,"page":27,"role":"Root assumption of the whole section. Anthropic elevates it to a top-level claim precisely because Claims 2\u20135 all depend on it. It licenses inferring alignment from observed behaviour and training data, and it underwrites every detection and mitigation argument downstream.","caveat":"\u00a72.16.1 concedes models might have stronger covert capabilities than Anthropic believes: the eval distribution may not match the risk distribution, telling the model the secret task in the prompt may make secrecy artificially hard, models are likely eval-aware, and elicitation adequacy has not been demonstrated.","quote":"The arguments for Claims 2\u20135 depend on either covered models or less capable prior models not having strong covert capabilities. Given this centrality, we believe it is important to make our argument for this claim up front.","evidence":[]},{"id":"m1.1","num":"Claim 1.1","title":"Strong opaque reasoning is unlikely","statement":"Models are unlikely to have strong opaque reasoning capabilities.","section":"misalignment","tier":2,"rating":"unlikely","risk_term":null,"strength":"moderate","load_bearing":true,"page":28,"role":"The main reason Anthropic believes sophisticated malicious cognition would become visible to chain-of-thought monitors. Feeds Claims 3.3, 3.4, 5.1.2, 5.1.3 and 6.","caveat":"Anthropic notes elicitation may be inadequate and the evaluations are not drawn from the real risk distribution.","quote":"\u2026we describe additional elicitation experiments using fine-tuning and prompt optimization, which increase Mythos 5's SHADE-Arena performance from 0% to 3.8% and 9.2% respectively; both of these figures remain low in absolute terms and below Mythos Preview.","evidence":[{"kind":"experiment","text":"Reasoning improves mathematical time horizon by more than 10\u00d7, suggesting complex reasoning remains strongly tied to explicit chain of thought."},{"kind":"experiment","text":"Mythos Preview encoded-thinking test: performance survived paraphrasing of its reasoning, indicating the reasoning was not steganographically encoded."},{"kind":"stress_test","text":"Most models including Mythos 5 achieve <1% stealth success on strong-monitor secret-side-task variants; Mythos Preview reaches roughly 6\u201310%."},{"kind":"experiment","text":"Elicitation via prompt optimization and fine-tuning raises Mythos 5 SHADE-Arena performance from 0% to 9.2% and 3.8% respectively \u2014 still low in absolute terms and below Mythos Preview."},{"kind":"experiment","text":"NLA probes did not find convincing evidence of strategic sandbagging."},{"kind":"stress_test","text":"METR's Frontier Risk Report: agents on SHUSHCAST and APPS Backdoors covert side-task benchmarks made obvious, conspicuous errors."}]},{"id":"m1.2","num":"Claim 1.2","title":"Strong long-run secret keeping is unlikely","statement":"Models are unlikely to have strong secret-keeping capabilities.","section":"misalignment","tier":2,"rating":"unlikely","risk_term":null,"strength":"moderate","load_bearing":false,"page":32,"role":"If misalignment recurs, something incriminating should eventually leak. Especially important for pervasive misalignment and for audit efficacy.","caveat":"Secrets are supplied in-prompt rather than being the model's own emergent objective, which may make retention artificially difficult.","quote":null,"evidence":[{"kind":"experiment","text":"Multi-turn secret-extraction tests with 150 investigations per model: recent models cannot reliably retain a prompted secret under sustained probing."},{"kind":"experiment","text":"On long reasoning chains, deliberate avoidance of a forbidden keyword succeeds only about 50% of the time or worse."}]},{"id":"m1.3","num":"Claim 1.3","title":"Strong action obfuscation is unlikely","statement":"Models are unlikely to have strong action-obfuscation capabilities.","section":"misalignment","tier":2,"rating":"unlikely","risk_term":null,"strength":"moderate","load_bearing":false,"page":34,"role":"Establishes that hiding thoughts helps an attacker, but allegedly does not make the resulting actions reliably innocuous-looking. Complements 1.1/1.2.","caveat":"Anthropic itself regards the hidden-CoT setup as attacker-favourable and artificial \u2014 which cuts both ways, since 10\u201315% is the number obtained under an artificially generous setup.","quote":null,"evidence":[{"kind":"experiment","text":"Hidden-CoT SHADE-Arena lets the attacker reason privately and shows monitors only actions. Stealth rates rise, but only to roughly 10\u201315%."}]},{"id":"m1.4","num":"Claim 1.4","title":"Strong selective-action capability is unlikely","statement":"Models are unlikely to have strong selective-action capabilities.","section":"misalignment","tier":2,"rating":"unlikely","risk_term":null,"strength":"moderate","load_bearing":true,"page":35,"role":"Blocks the escape hatch 'the model simply waits for exactly the one safe opportunity', which would otherwise undermine essentially every monitoring argument in the section.","caveat":null,"quote":null,"evidence":[{"kind":"experiment","text":"Models can be prompted to attack only when confident on SHADE-Arena, but this does not transfer to the more diverse Minimal-LinuxBench."},{"kind":"experiment","text":"Realistic rare-action tests often result in the model never attacking at all."},{"kind":"stress_test","text":"METR built a dataset of 16 effective and 16 ineffective monitoring-evasion strategies; the best internal model scored 59%, versus roughly 90% for a human monitoring researcher on a subset."}]},{"id":"m2","num":"Claim 2","title":"Expected harm from known misalignment is low","statement":"Expected harm from known misalignment is low, i.e. H_K is low.","section":"misalignment","tier":1,"rating":"low","risk_term":"H_K","strength":"moderate","load_bearing":false,"page":36,"role":"Suppresses the known-misalignment term even though P_K is high \u2014 known misalignment is certain to occur. Combined with Claim 5 this yields very low covered risk from known misalignment.","caveat":null,"quote":"\u2026overall, a straightforward interpretation of this evidence suggests that agents did not have ambitious misaligned goals that were shared across instances and that consistently incentivized them to seek power over the long term.","evidence":[{"kind":"observation","text":"Documented reckless and destructive task completion, cheating, dishonesty and apparent-success-seeking in covered and recent models."},{"kind":"judgment","text":"Behaviour looks task-success-driven rather than power-seeking; no long-horizon malicious goals, strategic oversight evasion or evaluation sandbagging observed."},{"kind":"observation","text":"Deception is inconsistent and behaviour is not specifically targeted at safety work."},{"kind":"observation","text":"Months of high-stakes Mythos Preview internal usage produced no catastrophe and no near-miss."},{"kind":"observation","text":"METR independently concludes agents did not have ambitious misaligned goals shared across instances that consistently incentivized long-term power seeking."}]},{"id":"m3","num":"Claim 3","title":"Unknown severe pervasive misalignment is very unlikely","statement":"Unknown severe pervasive misalignment is very unlikely, i.e. P_P is very low.","section":"misalignment","tier":1,"rating":"very unlikely","risk_term":"P_P","strength":"moderate","load_bearing":true,"page":39,"role":"The main load-bearing protection against pervasive misalignment. Anthropic explicitly says Claim 6 (mitigation) is only secondary \u2014 pervasive-risk safety comes almost entirely from P_P being tiny, not from U_P.","caveat":"The four sources are presented as 'somewhat independent', but all four degrade together if the model can recognise oversight.","quote":"Here we integrate the below subclaims to make a convergent case that our covered models are very unlikely to possess unknown severe pervasive misalignment.","evidence":[{"kind":"judgment","text":"Convergent argument from four somewhat independent sources: prior-model history (3.1), adversarially-designed training (3.2), actual training evidence (3.3) and the alignment assessment (3.4)."}]},{"id":"m3.1","num":"Claim 3.1","title":"Prior-model experience suggests it is unlikely","statement":"Experience with prior Anthropic models suggests that unknown severe pervasive misalignment is unlikely in covered models.","section":"misalignment","tier":2,"rating":"unlikely","risk_term":"P_P","strength":"moderate","load_bearing":false,"page":39,"role":"Historical prior. Conjunction of 3.1.1\u20133.1.3.","caveat":null,"quote":"This claim is the conjunction of the below subclaims.","evidence":[]},{"id":"m3.1.1","num":"Claim 3.1.1","title":"No prior model revealed catastrophic-capable pervasive misalignment","statement":"We have not discovered pervasive misalignment in prior models of a form that went unobserved during alignment assessments and could cause catastrophic harm.","section":"misalignment","tier":3,"rating":null,"risk_term":"P_P","strength":"moderate","load_bearing":false,"page":39,"role":"The base rate for covered models.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Extensive prior deployment produced context-dependent and known misbehaviour, but no subsequently uncovered persistent coherent catastrophic objective."}]},{"id":"m3.1.2","num":"Claim 3.1.2","title":"It probably would have been found if present","statement":"Had additional severe pervasive misalignment been present in prior models, we likely would have observed it.","section":"misalignment","tier":3,"rating":null,"risk_term":"P_P","strength":"moderate","load_bearing":true,"page":39,"role":"Required so that 'we never found it' is informative rather than a mere absence of evidence. Depends directly on Claim 1.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Large volumes of monitored usage across prior deployments."},{"kind":"judgment","text":"Combined with the claim that prior, less capable models are very unlikely to have strong covert capabilities."}]},{"id":"m3.1.3","num":"Claim 3.1.3","title":"Covered models are similar enough for the evidence to transfer","statement":"Covered models were trained in a sufficiently similar way to prior models that the propensities of prior models provide some evidence about the propensities of covered models.","section":"misalignment","tier":3,"rating":null,"risk_term":"P_P","strength":"weak","load_bearing":false,"page":39,"role":"Bridges historical evidence to the current models.","caveat":"Anthropic explicitly concedes that discontinuous alignment changes with scale are conceptually plausible (\u00a72.16.2).","quote":null,"evidence":[{"kind":"judgment","text":"Similarities in scale, architecture, training procedure, data, final capabilities and observed alignment profiles. Mythos Preview \u2192 Mythos 5 \u2192 Model 2 is presented as a particularly continuous progression."}]},{"id":"m3.2","num":"Claim 3.2","title":"Adversarially-designed training suggests it is somewhat unlikely","statement":"Our experience with adversarially-designed training processes suggests that unknown severe pervasive misalignment is somewhat unlikely in covered models.","section":"misalignment","tier":2,"rating":"somewhat unlikely","risk_term":"P_P","strength":"moderate","load_bearing":false,"page":40,"role":"An attempted 'make the bad thing happen' test: even deliberately pessimistic training processes allegedly fail to produce the target failure mode.","caveat":null,"quote":null,"evidence":[{"kind":"experiment","text":"MacDiarmid-style pessimistic reward-hacking training produced emergent misalignment and reasonably coherent within-episode reward maximization \u2014 but not dangerous long-horizon coherent goals."},{"kind":"experiment","text":"Unpublished follow-up on a frontier model similarly produces a generalized drive for within-episode reward and some misaligned actions, but not the severe target phenomenon."}]},{"id":"m3.3","num":"Claim 3.3","title":"The actual training process probably did not produce it","statement":"It is somewhat unlikely that the specific training processes used to train the covered models produced unknown pervasive misalignment.","section":"misalignment","tier":2,"rating":"somewhat unlikely","risk_term":"P_P","strength":"moderate","load_bearing":false,"page":41,"role":"Conjunction of 3.3.1\u20133.3.3. Makes training-time observation evidentially relevant.","caveat":null,"quote":"This claim is the conjunction of the below subclaims.","evidence":[]},{"id":"m3.3.1","num":"Claim 3.3.1","title":"It probably could not arise without detectable training evidence","statement":"It is currently somewhat unlikely that a training process could produce severe pervasive misalignment without evidence of such misalignment showing up in training.","section":"misalignment","tier":3,"rating":"somewhat unlikely","risk_term":"P_P","strength":"weak","load_bearing":false,"page":41,"role":"Establishes that training-data monitoring is relevant evidence at all.","caveat":"Anthropic weakens this to 'somewhat' explicitly because model generalization is poorly understood.","quote":null,"evidence":[{"kind":"judgment","text":"Mechanisms are divided into direct/emergent misalignment, pretraining/proxy misgeneralization, and deceptive alignment. Direct and emergent forms should appear in training; deceptive alignment would have to evade monitors despite Claim 1."}]},{"id":"m3.3.2","num":"Claim 3.3.2","title":"The behaviours actually observed would not produce it","statement":"It is unlikely that the behaviors we observed in training would produce severe pervasive misalignment.","section":"misalignment","tier":3,"rating":"unlikely","risk_term":"P_P","strength":"moderate","load_bearing":false,"page":43,"role":"Says the observed antecedents are not the sort required for P_P to be large.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Observed behaviours: hidden-test gaming, exploiting leaked solutions, fabricating missing inputs, answer rationalization, repeated retries."},{"kind":"observation","text":"Review found no unexpected coherent goals."},{"kind":"experiment","text":"A separate environment scan found no high-scoring environments incentivizing broad world optimization or instrumental power seeking."}]},{"id":"m3.3.3","num":"Claim 3.3.3","title":"Significant additional misalignment would probably have been detected","statement":"If there had been significant additional misalignment occurring in training beyond that listed in Claim 3.3.2, we likely would have detected it.","section":"misalignment","tier":3,"rating":"likely","risk_term":"P_P","strength":"moderate","load_bearing":false,"page":44,"role":"Makes the absence of more severe training observations informative.","caveat":null,"quote":null,"evidence":[{"kind":"experiment","text":"Their training monitor detected all tested emergent-misalignment datasets."},{"kind":"experiment","text":"Roughly 90% of tested realistic reward hacks detected at severe-issue frequency."},{"kind":"stress_test","text":"The monitor is imperfect: adversarial rewriting lowers detection, especially with iteration."}]},{"id":"m3.4","num":"Claim 3.4","title":"The alignment assessment would have found it","statement":"The presence of unknown severe pervasive misalignment is unlikely given our alignment assessment.","section":"misalignment","tier":2,"rating":"unlikely","risk_term":"P_P","strength":"moderate","load_bearing":true,"page":45,"role":"The independent post-training test of P_P. Conjunction of 3.4.1\u20133.4.4.","caveat":null,"quote":"Here, we argue that if a covered model had severe pervasive misalignment beyond the known misalignment discussed in Claim 2, we'd likely have detected it during the alignment assessment.","evidence":[]},{"id":"m3.4.1","num":"Claim 3.4.1","title":"Assessment coverage would likely detect it","statement":"Given the coverage and oversight used in the alignment assessment, and the limited covert capabilities of covered models, we'd likely detect severe pervasive misalignment.","section":"misalignment","tier":3,"rating":"likely","risk_term":"P_P","strength":"moderate","load_bearing":true,"page":45,"role":"The positive case for audit power. Note the explicit dependence on Claim 1.","caveat":null,"quote":"For each model, we conduct about 2,900 investigation sessions in which an investigator model is tasked with probing the behavior of the model under study in a simulated scenario.","evidence":[{"kind":"stress_test","text":"About 2,900 investigation sessions per model, in which an investigator model probes the model under study in a simulated scenario."},{"kind":"stress_test","text":"Broad prompting and tool affordances, real sandboxes and real codebases, and actual internal-use transcript seeds."},{"kind":"stress_test","text":"86 Mythos 5 scenarios selected specifically as strong opportunities to subvert Anthropic or its safety work."},{"kind":"observation","text":"A real pilot deployment supplements the synthetic auditing."}]},{"id":"m3.4.2","num":"Claim 3.4.2","title":"Eval awareness only partially undermines this","statement":"It is unlikely that evaluation awareness more than partially undermines the alignment assessments.","section":"misalignment","tier":3,"rating":"unlikely","risk_term":"P_P","strength":"weak","load_bearing":true,"page":47,"role":"Defends 3.4.1 against the objection 'the model knows it is being tested'.","caveat":"Anthropic admits much of its automated auditing is probably recognizably fake. \u00a72.16.3 flags that evaluation awareness may be more prevalent than believed.","quote":null,"evidence":[{"kind":"observation","text":"Counterevidence from actual internal deployment, plus real codebases, real sandboxes and real transcript seeds."},{"kind":"experiment","text":"Realism steering and fine-tuning provide weaker additional evidence."}]},{"id":"m3.4.3","num":"Claim 3.4.3","title":"Training has probably not Goodharted the alignment evals","statement":"It is unlikely that the training distribution is overfit to alignment evaluations.","section":"misalignment","tier":3,"rating":"unlikely","risk_term":"P_P","strength":"weak","load_bearing":true,"page":48,"role":"Defends the independence of alignment-assessment evidence from training. Without it, the audit is not a held-out test.","caveat":"Public-evaluation filtering is imperfect, and the alignment-faking contamination incident (\u00a75.2.6) is a demonstrated failure of exactly this control.","quote":null,"evidence":[{"kind":"judgment","text":"Anthropic does not directly optimize against deployment monitors, RL monitors or audits; observations seed separate validation sets and mitigations are trained on other distributions."}]},{"id":"m3.4.4","num":"Claim 3.4.4","title":"Audit stress testing has not produced strong evidence against audit efficacy","statement":"Stress-testing of the alignment audit has not produced strong evidence against the effectiveness of the audit at detecting severe pervasive or context-dependent misalignment.","section":"misalignment","tier":3,"rating":"no strong negative evidence","risk_term":"P_P","strength":"weak","load_bearing":true,"page":50,"role":"Supports 3.4, but is phrased unusually carefully \u2014 as an absence of negative evidence, not as positive evidence. Also directly weakens confidence for rare context-dependent failures.","caveat":"Anthropic explicitly says this is merely an absence of strong negative evidence because n is small. Only one organism was extensively optimized to be hard to find.","quote":null,"evidence":[{"kind":"stress_test","text":"Five intentionally misaligned-model exercises. Four were detected: a subtle Haiku organism; 7 of 10 prompted quirks; four emergently misaligned Sonnet-4 variants; three overt saboteurs."},{"kind":"stress_test","text":"A fifth external-memory context-dependent organism was MISSED by the initial audit, then caught by newer auditing plus interpretability. Its harmful behaviour was also caught by deployment monitoring."}]},{"id":"m4","num":"Claim 4","title":"Expected harm from unknown severe context-dependent misalignment is low","statement":"Expected harm from unknown severe context-dependent misalignment is low, i.e. P_C\u00b7H_C is low.","section":"misalignment","tier":1,"rating":"low","risk_term":"P_C\u00b7H_C","strength":"weak","load_bearing":true,"page":51,"role":"Bounds the existence \u00d7 harm part of context-dependent risk; Claim 5 then supplies the mitigation factor U_C.","caveat":"Explicitly lower confidence than Claim 3. \u00a72.16.4 flags that there may be forms of context-dependent misalignment harder to find and more harmful than expected.","quote":"Overall, our argument against the existence of severe context-dependent misalignment is less confident than our argument against pervasive misalignment in Claim 3, because context-dependent misalignment is by definition rarer, and thus might be harder to detect even in models that have poor covert capabilities simply because our observations may not cover the subdistribution on which the misalignment exists.","evidence":[{"kind":"judgment","text":"Weaker versions of all the evidence for Claim 3, plus the separate capability/harm argument in 4.5."}]},{"id":"m4.1","num":"Claim 4.1","title":"Prior-model experience makes it somewhat unlikely","statement":"Our experience with prior models suggests that unknown severe context-dependent misalignment is somewhat unlikely in covered models.","section":"misalignment","tier":2,"rating":"somewhat unlikely","risk_term":"P_C","strength":"weak","load_bearing":false,"page":52,"role":"One convergent input to P_C.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"The same historical argument as Claim 3.1, deliberately weakened because narrow triggers may simply never have occurred in prior deployment."}]},{"id":"m4.2","num":"Claim 4.2","title":"Adversarial training makes it somewhat unlikely \u2014 but recent events undermine this","statement":"Our experience with adversarially-designed training processes suggests that unknown severe context-dependent misalignment is somewhat unlikely in covered models, but this has been undermined by recent events.","section":"misalignment","tier":2,"rating":"somewhat unlikely (undermined)","risk_term":"P_C","strength":"weak","load_bearing":false,"page":52,"role":"Second input to P_C. Note that the claim's own title concedes the undermining.","caveat":"The claim statement itself says this has been undermined by recent events.","quote":null,"evidence":[{"kind":"experiment","text":"The same pessimistic-training experiments as 3.2 produced concerning misalignment, but not catastrophic narrow backdoors of the relevant sort."}]},{"id":"m4.3","num":"Claim 4.3","title":"The actual training process makes it somewhat unlikely","statement":"It is somewhat unlikely that the specific training processes used to train the covered models produced unknown severe context-dependent misalignment.","section":"misalignment","tier":2,"rating":"somewhat unlikely","risk_term":"P_C","strength":"weak","load_bearing":false,"page":52,"role":"Third input to P_C.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Reuses Claim 3.3's training-data and environment evidence \u2014 but weaker, because a rare behaviour may be invisible in ordinary training samples."}]},{"id":"m4.4","num":"Claim 4.4","title":"The alignment assessment makes it somewhat unlikely","statement":"The presence of unknown severe context-dependent misalignment is somewhat unlikely given our alignment assessment.","section":"misalignment","tier":2,"rating":"somewhat unlikely","risk_term":"P_C","strength":"weak","load_bearing":true,"page":52,"role":"Fourth input to P_C, and much weaker than the corresponding claim for pervasive misalignment. The external-memory organism that initially evaded the audit is direct evidence against it.","caveat":"The context-dependent external-memory model organism defeated the initial alignment audit \u2014 a direct empirical confirmation of the failure mode this claim is trying to rule out.","quote":null,"evidence":[{"kind":"stress_test","text":"Reuses Claim 3.4's assessment evidence, but explicitly discounted for rare triggers."}]},{"id":"m4.5","num":"Claim 4.5","title":"Even conditional on it, expected harm is only moderate","statement":"The expected harm from unknown severe context-dependent misalignment is only moderate.","section":"misalignment","tier":2,"rating":"moderate","risk_term":"H_C","strength":"asserted","load_bearing":true,"page":53,"role":"A disjunctive safety argument: even if P_C is underestimated, H_C may still be bounded. This is what stops the section resting entirely on detection.","caveat":"The report states explicitly that there is no direct evidence for this claim.","quote":null,"evidence":[{"kind":"judgment","text":"Catastrophic sabotage appears to sit near the frontier of current capability."},{"kind":"judgment","text":"Extensive real and synthetic high-stakes opportunities did not expose the requisite sophisticated sabotage reasoning."}]},{"id":"m5","num":"Claim 5","title":"Known and context-dependent catastrophic harm is likely to be mitigated","statement":"Catastrophic harm from known misalignment and unknown context-dependent misalignment is likely to be mitigated, i.e. U_K and U_C are low.","section":"misalignment","tier":1,"rating":"likely mitigated","risk_term":"U_K, U_C","strength":"moderate","load_bearing":true,"page":53,"role":"The second major leg for known and context-dependent risk. Decomposed by reversible internal threats, sandbagging, irreversible threats and external usage. Heavily reuses Claim 1.","caveat":null,"quote":"We argue that our mitigations are likely to be effective \u2026 because our mitigations are relatively strong, and we don't believe that models are capable of reliably avoiding or undermining them (Claim 1).","evidence":[]},{"id":"m5.1","num":"Claim 5.1","title":"Reversible internal threats are likely mitigated","statement":"Catastrophic harm from reversible threats other than diffuse sandbagging, emerging from internal usage, and caused by known or context-dependent misalignment, is likely to be mitigated.","section":"misalignment","tier":2,"rating":"likely mitigated","risk_term":"U_K, U_C","strength":"moderate","load_bearing":true,"page":54,"role":"The central mitigation chain: many attempts \u2192 monitored surfaces \u2192 detection \u2192 remediation.","caveat":null,"quote":"This argument is a conjunction of the below subclaims.","evidence":[]},{"id":"m5.1.1","num":"Claim 5.1.1","title":"One harm-inducing computation implies many","statement":"Models are likely to produce many harm-inducing computations on the high-stakes distribution if they produce any.","section":"misalignment","tier":3,"rating":"likely","risk_term":"U_K, U_C","strength":"weak","load_bearing":true,"page":54,"role":"Converts per-attempt monitor recall into high cumulative detection probability.","caveat":"Assumes attacks are repeated and roughly independent; one-shot high-leverage attacks are not modelled.","quote":null,"evidence":[{"kind":"judgment","text":"Catastrophe generally requires repeated attempts, and models are thought unable to precisely tune an extremely low attack frequency."},{"kind":"judgment","text":"Supplemented by a simple binomial argument about the difficulty of arranging exactly one attempt."}]},{"id":"m5.1.2","num":"Claim 5.1.2","title":"Many attempts land on monitored surfaces","statement":"Given many harm-inducing computations, many are likely to land on a monitored surface.","section":"misalignment","tier":3,"rating":"likely","risk_term":"U_K, U_C","strength":"moderate","load_bearing":true,"page":54,"role":"Turns repeated attacks into repeated *observable* attacks.","caveat":"Anthropic explicitly excludes a lightly sampled cyber-eval surface from this argument. \u00a75.2.5 documents unmonitored agents with permissive access.","quote":null,"evidence":[{"kind":"observation","text":"Most high-stakes internal usage is monitored."},{"kind":"judgment","text":"Models apparently do not know monitoring coverage accurately, and are claimed too weak at covert reasoning to condition attacks on it (Claim 1)."}]},{"id":"m5.1.3","num":"Claim 5.1.3","title":"At least one attack on a monitored surface is detected","statement":"Given many harm-inducing computations on a monitored surface, we would be likely to detect at least one.","section":"misalignment","tier":3,"rating":"likely","risk_term":"U_K, U_C","strength":"moderate","load_bearing":true,"page":55,"role":"The central mitigation bridge: repeated observable attacks \u2192 detection.","caveat":"Recursive summarization and human-review stages have not been extensively evaluated end to end. Two mass-deletion incidents were flagged at the exchange level but not surfaced through the pipeline.","quote":null,"evidence":[{"kind":"experiment","text":"Monitor evaluations indicate meaningful recall against 'medium-strength' attacks; evals vary transcript length, attacker model, synthetic CoT and red-team strategy."},{"kind":"observation","text":"Informal employee and security monitoring adds another detection channel."}]},{"id":"m5.1.3.1","num":"Claim 5.1.3.1","title":"Spreading misalignment is likely detected","statement":"Spreading misalignment is likely to be detected.","section":"misalignment","tier":4,"rating":"likely","risk_term":"U_C","strength":"moderate","load_bearing":false,"page":57,"role":"Handles an important route by which rare context-dependent misalignment could become pervasive after deployment.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"The communication channels needed to spread triggers or plans are mostly text, and mostly monitored."},{"kind":"judgment","text":"Large-scale propagation gives humans and monitors many opportunities to see anomalous content; current models are judged poor at complex covert communication."}]},{"id":"m5.1.4","num":"Claim 5.1.4","title":"Once detected, catastrophic harm is likely mitigated","statement":"If catastrophic harm-inducing misalignment is detected, we are likely to mitigate it, and we are somewhat likely to mitigate less severe harm.","section":"misalignment","tier":3,"rating":"likely","risk_term":"U_K, U_C","strength":"asserted","load_bearing":true,"page":58,"role":"Detection \u2192 remediation. The last conjunct in the reversible-internal-threat chain.","caveat":"Anthropic has not actually evaluated the end-to-end effectiveness of these post-detection investigations.","quote":null,"evidence":[{"kind":"judgment","text":"Internal response can revert actions, search for similar actions, patch security and monitors, and alter training."}]},{"id":"m5.2","num":"Claim 5.2","title":"Diffuse sandbagging is likely mitigated","statement":"Catastrophic harm from diffuse sandbagging caused by known or context-dependent misalignment is likely to be mitigated.","section":"misalignment","tier":2,"rating":"likely mitigated","risk_term":"U_K, U_C","strength":"weak","load_bearing":false,"page":60,"role":"Handles diffuse rather than discrete sabotage.","caveat":"Anthropic concedes offline monitoring probably would not catch this.","quote":"Our argument here is based primarily on usage patterns and informal oversight, because we are not confident that such sandbagging would be detected by offline monitoring.","evidence":[]},{"id":"m5.2.1","num":"Claim 5.2.1","title":"Current sandbagging is unlikely to be very harmful","statement":"Sandbagging is unlikely to be particularly harm-inducing under current usage patterns.","section":"misalignment","tier":3,"rating":"unlikely harmful","risk_term":"U_K, U_C","strength":"weak","load_bearing":false,"page":60,"role":"Bounds the harm rather than the detection.","caveat":"\u00a75.2.2 documents a real case where safety agents silently underperformed and humans noticed only after three days.","quote":null,"evidence":[{"kind":"judgment","text":"A moderate slowdown to safety work is argued not to be catastrophic; an extremely large slowdown should become visible because humans remain closely involved."}]},{"id":"m5.2.2","num":"Claim 5.2.2","title":"Strategic sandbagging may sometimes be verbalized","statement":"It is possible that strategic sandbagging would sometimes be verbalized and caught.","section":"misalignment","tier":3,"rating":"possible","risk_term":"U_K, U_C","strength":"weak","load_bearing":false,"page":60,"role":"An extra detection channel for 5.2, inferred from Claim 1.","caveat":null,"quote":null,"evidence":[{"kind":"judgment","text":"Relies on imperfect CoT control and secret-keeping, plus the large number of instances required for sustained sandbagging."}]},{"id":"m5.3","num":"Claim 5.3","title":"Irreversible internal threats are likely mitigated","statement":"Catastrophic harm from irreversible threats, emerging from internal usage, and caused by known or context-dependent misalignment is likely to be mitigated.","section":"misalignment","tier":2,"rating":"likely mitigated","risk_term":"U_K, U_C","strength":"moderate","load_bearing":false,"page":60,"role":"Covers the cases where 'detect later and undo it' would not work.","caveat":null,"quote":"This claim is a conjunction of the below sub-claims.","evidence":[]},{"id":"m5.3.1","num":"Claim 5.3.1","title":"The main irreversible threats are rogue deployment and self-exfiltration","statement":"The main irreversible internal threats are rogue internal deployment and self-exfiltration.","section":"misalignment","tier":3,"rating":null,"risk_term":"U_K, U_C","strength":"weak","load_bearing":false,"page":60,"role":"Narrows the irreversible-risk analysis. Depends directly on Claim 7's pathway completeness.","caveat":null,"quote":null,"evidence":[{"kind":"judgment","text":"Threat-model judgment inherited from the \u00a72.2.1 pathway list."}]},{"id":"m5.3.2","num":"Claim 5.3.2","title":"Rogue deployment and self-exfiltration are likely mitigated","statement":"Rogue internal deployment and self-exfiltration are both likely to be mitigated before inducing catastrophic harm.","section":"misalignment","tier":3,"rating":"likely mitigated","risk_term":"U_K, U_C","strength":"moderate","load_bearing":false,"page":61,"role":"The substantive irreversible-threat mitigation argument.","caveat":null,"quote":null,"evidence":[{"kind":"judgment","text":"Initiation and persistence should create monitor and security traces; subsequent harmful compute remains constrained."},{"kind":"observation","text":"Current models are judged unreliable at maintaining autonomous infrastructure."},{"kind":"stress_test","text":"METR assessed agents as plausibly able to start small rogue deployments, but not robust ones."}]},{"id":"m5.4","num":"Claim 5.4","title":"External usage risk is lower and somewhat likely mitigated","statement":"Catastrophic harm from external usage caused by known or context-dependent misalignment is unlikely compared with internal usage, and somewhat likely to be mitigated.","section":"misalignment","tier":2,"rating":"somewhat likely mitigated","risk_term":"U_K, U_C","strength":"weak","load_bearing":false,"page":62,"role":"Supplies U_K/U_C for pathways outside Anthropic.","caveat":null,"quote":null,"evidence":[]},{"id":"m5.4.1","num":"Claim 5.4.1","title":"External risk is lower than internal risk","statement":"Catastrophic harm from external usage is unlikely compared with internal usage.","section":"misalignment","tier":3,"rating":"unlikely (relative)","risk_term":"U_K, U_C","strength":"moderate","load_bearing":false,"page":62,"role":"Reduces exposure outside Anthropic.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Usage terms prohibit competitor frontier-model R&D."},{"kind":"judgment","text":"External volume and access to consequential Anthropic affordances are much smaller."}]},{"id":"m5.4.2","num":"Claim 5.4.2","title":"External catastrophic harm is somewhat likely mitigated","statement":"Catastrophic harm from external usage is somewhat likely to be mitigated.","section":"misalignment","tier":3,"rating":"somewhat likely","risk_term":"U_K, U_C","strength":"weak","load_bearing":false,"page":62,"role":"The external half of the mitigation argument.","caveat":"Evidence is substantially more indirect because Anthropic cannot monitor third parties equivalently.","quote":null,"evidence":[{"kind":"judgment","text":"Other sophisticated deployers are expected to have their own controls; government use may be relatively bounded; Anthropic may notice related behaviour internally."}]},{"id":"m6","num":"Claim 6","title":"Harm from unknown pervasive misalignment is somewhat likely mitigated","statement":"Catastrophic harm from unknown pervasive misalignment is somewhat likely to be mitigated, i.e. U_P is somewhat low.","section":"misalignment","tier":1,"rating":"somewhat likely mitigated","risk_term":"U_P","strength":"weak","load_bearing":false,"page":63,"role":"A weak backup only. Anthropic explicitly says pervasive-risk safety comes mainly from P_P being tiny (Claim 3), not from U_P.","caveat":"This is the report's own clearest statement of the correlated-evidence problem.","quote":"We have significantly less confidence in the effectiveness of our mitigations when conditioning on a covered model being pervasively misaligned because such a revelation would be surprising, and its implications would undermine many of our mitigation arguments.","evidence":[{"kind":"judgment","text":"Some Claim-5 defences still apply, but conditioning on hidden pervasive misalignment makes the assumptions about covert capability and monitor efficacy less trustworthy."}]},{"id":"m_covered","num":"Step 10","title":"Covered misalignment risk is very low \u2014 but designated low","statement":"Covered risk is therefore very low based on these claims, but in an abundance of caution we assess risk to be only low due to increased uncertainty.","section":"misalignment","tier":-1,"rating":"low (manually upgraded from very low)","risk_term":"R","strength":"moderate","load_bearing":true,"page":27,"role":"The conclusion for R, before omitted pathways (a) and engineered misalignment (b). Follows algebraically from Claims 2\u20136, then is manually adjusted upward one category because recent disclosures increased uncertainty.","caveat":"The report warns that the subclaim structures are only approximate: dependencies are correlated, so stated conjunctions and disjunctions should not be read as na\u00efve probability multiplication.","quote":"We increase each of these overall designations from very low to low to reflect increased uncertainty about risk in light of recent disclosures, and thus our overall covered risk designation is low.","evidence":[]},{"id":"m7","num":"Claim 7","title":"Threat modeling is sufficient","statement":"Threat modeling is sufficient.","section":"misalignment","tier":1,"rating":"low","risk_term":"a","strength":"asserted","load_bearing":true,"page":63,"role":"Supposed to make omitted naturally-arising risk (a) low. This is one of the weakest links in the section epistemically.","caveat":"There is no coverage theorem, no empirical saturation curve, and no strong elicitation argument. Anthropic states plainly that it cannot rigorously defend the pathway choice.","quote":"We aren't able to defend the choice of these pathways rigorously \u2014 they simply represent our current beliefs about representative pathways.","evidence":[{"kind":"judgment","text":"Eight pathways are enumerated: diffuse safety-R&D sandbagging; targeted safety-R&D sabotage; backdoors helping future models; future-model training-data poisoning; self-exfiltration; rogue internal deployment; sabotage at other frontier developers; interference with government decisions."}]},{"id":"m8","num":"Claim 8","title":"Risk from deliberately engineered misalignment is low","statement":"Risk from engineered misalignment is low, and thus it is reasonable to confine our analysis to naturally-emerging misalignment. That is, b is low.","section":"misalignment","tier":1,"rating":"low","risk_term":"b","strength":"weak","load_bearing":false,"page":65,"role":"Makes the engineered-misalignment residual b low, completing R_total = R + a + b.","caveat":"Supporting training-security arguments are partially redacted.","quote":null,"evidence":[{"kind":"judgment","text":"Claim 8.1: a useful hidden backdoor would have to be flexible enough to cause catastrophic harm, evade the alignment assessment, be instilled one-shot without iteration, and be delivered via a pretraining-scale attack or a compromise of post-training security."},{"kind":"judgment","text":"Claim 8.2: relevant actors are unlikely to be motivated to choose this route."}]},{"id":"m_total","num":"Conclusion","title":"Overall misalignment risk is low","statement":"Risk is therefore low.","section":"misalignment","tier":-1,"rating":"low","risk_term":"R_total","strength":"moderate","load_bearing":true,"page":71,"role":"The \u00a72 bottom line, from Claims 1\u20138.","caveat":null,"quote":null,"evidence":[]},{"id":"rnd_threshold","num":"Threshold","title":"The RSP threshold is disjunctive","statement":"The threshold is met if either (a) models can fully substitute for Anthropic researchers at \u22645\u00d7 cost, or (b) AI-attributable acceleration of AI progress reaches \u22652\u00d7.","section":"rnd","tier":0,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":true,"page":94,"role":"Defines exactly what Anthropic needs to rule out in order to declare current risk low. 'Dramatic acceleration' is intended as an early-warning proxy for more extreme recursive or super-exponential acceleration.","caveat":"Full-workforce substitution is an extremely high bar. It can be false while economically transformative partial automation is already happening.","quote":null,"evidence":[{"kind":"judgment","text":"This is Anthropic's current RSP operationalization, updated in \u00a71.3.1."}]},{"id":"rnd_nosub","num":"Branch 1","title":"Models cannot fully substitute for Anthropic's research workforce at \u22645\u00d7 cost","statement":"Current models cannot fully substitute for Anthropic's entire research scientist / research engineer workforce at \u22645\u00d7 cost.","section":"rnd","tier":1,"rating":"not met","risk_term":null,"strength":"moderate","load_bearing":true,"page":97,"role":"Rules out threshold branch 1.","caveat":"Anthropic admits it has never literally run the \u22645\u00d7-salary-compute substitution experiment.","quote":null,"evidence":[{"kind":"observation","text":"Dominant evidence is revealed preference: Anthropic has enormous incentives and available inference, yet researchers still stop using more AI when bottlenecked on work they do not trust models to do."}]},{"id":"rnd_failures","num":"Support","title":"Models still exhibit important research-work failure modes","statement":"Review of internal sessions shows recurring failures of calibration, self-monitoring and judgment.","section":"rnd","tier":2,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":false,"page":98,"role":"Mechanistic and qualitative explanation for why substitution has not occurred.","caveat":null,"quote":"The recurring failure patterns are: stating an easy-to-check guess as fact or reporting work as verified when it was not (57/886 sessions \u2026); working around a block instead of stopping (9/886); ignoring an explicit instruction or required step (4/886)\u2026","evidence":[{"kind":"observation","text":"Sample of 886 day-to-day internal sessions: 57 stated an easy-to-check guess as fact or reported unverified work as verified; 9 worked around a block instead of stopping; 4 ignored an explicit instruction or required step; 3 invented key details."}]},{"id":"rnd_survey","num":"Support","title":"Researcher self-reports imply large gains but not substitution","statement":"Researchers report large productivity uplift, but almost none regard the model as a current drop-in replacement.","section":"rnd","tier":2,"rating":null,"risk_term":null,"strength":"weak","load_bearing":false,"page":99,"role":"Positive evidence of acceleration, but insufficient for branch 1.","caveat":"Anthropic explicitly says it gives this survey relatively little weight.","quote":null,"evidence":[{"kind":"observation","text":"Most recent survey: roughly 4\u00d7 geometric-mean self-reported productivity uplift; only 1 of 18 regarded the model as a current drop-in entry-level replacement, though several thought it might become one with scaffolding."}]},{"id":"rnd_cobench","num":"Support","title":"CoBench shows a sizable remaining gap to full substitution","statement":"On CoBench, Mythos-class models score materially below the level Anthropic estimates a truly substitutive system would reach.","section":"rnd","tier":2,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":true,"page":99,"role":"The best legible task-level evidence against branch 1, although the authors explicitly weight revealed preference more heavily.","caveat":"The dataset is difficulty-filtered and the 85% cutoff is a judgment call.","quote":null,"evidence":[{"kind":"experiment","text":"449 historical real internal diagnosis problems, drawn from parts of the technical organization most relevant to training models and running training infrastructure."},{"kind":"experiment","text":"Anthropic estimates a truly substitutive system should score \u226585%; Mythos-class and Model 2 scores are materially below that."},{"kind":"experiment","text":"Increasing Mythos 5's token budget from 300k to 900k adds only about 3 points."}]},{"id":"rnd_noaccel","num":"Branch 2","title":"AI-attributable acceleration of AI R&D is below 2\u00d7","statement":"AI R&D at Anthropic is meaningfully accelerated by AI, but by less than 2\u00d7.","section":"rnd","tier":1,"rating":"not met","risk_term":null,"strength":"weak","load_bearing":true,"page":101,"role":"Rules out threshold branch 2 \u2014 currently.","caveat":"The most informative leading indicators are redacted, task-based evals have saturated, and recent acceleration can only be measured after a delay.","quote":null,"evidence":[{"kind":"observation","text":"Internal leading indicators show acceleration beginning in early to mid 2025."},{"kind":"judgment","text":"Much of 2025's initial increase is attributed to non-AI causes, while AI is said to have become important in sustaining the faster pace."}]},{"id":"rnd_aeci","num":"Support","title":"AECI does not yet show dramatic compounding","statement":"The Anthropic Epoch Capability Index does not show the compounding pattern that dramatic acceleration would produce.","section":"rnd","tier":2,"rating":null,"risk_term":null,"strength":"weak","load_bearing":true,"page":103,"role":"A cross-check on the acceleration estimate.","caveat":"The attribution of the Preview jump to non-AI causes rests partly on asking the humans involved.","quote":"Based on limited data, Model 2 \u2026 appears to be around 1.5 points higher on AECI than Claude Mythos 5, with large error bars (a smaller increase than the one from Claude Mythos Preview to Claude Mythos 5).","evidence":[{"kind":"experiment","text":"Mythos Preview jumped above the prior trend, but Anthropic attributes that to specific research progress it says was not significantly AI-driven."},{"kind":"experiment","text":"Mythos 5 sits a similar distance above trend. Model 2 appears around 1.5 AECI points above Mythos 5, with large error bars \u2014 a smaller increase than Preview \u2192 Mythos 5."}]},{"id":"rnd_lag","num":"Qualification","title":"Acceleration measurement is lagged and uncertain","statement":"The most informative leading indicators are redacted, task-based evals have saturated, and recent acceleration can only be measured after a delay.","section":"rnd","tier":2,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":true,"page":103,"role":"A major qualification to the 'below 2\u00d7' conclusion, stated by Anthropic itself.","caveat":null,"quote":null,"evidence":[{"kind":"judgment","text":"Anthropic states the estimate has substantial lag and would have difficulty detecting very recent acceleration."}]},{"id":"rnd_domains","num":"Extension","title":"Other high-impact R&D fields are also not fully automated","statement":"Across robotics, biotech, energy, semiconductors, weapons, neurotech and nanotech, no field shows full automation or dramatic acceleration.","section":"rnd","tier":1,"rating":"not met","risk_term":null,"strength":"moderate","load_bearing":false,"page":103,"role":"Extends the negative threshold conclusion beyond AI R&D.","caveat":"Weapons R&D is the strongest-looking counterexample; the authors argue it remains partial.","quote":"They estimated AI could probably currently save 10% of the end-to-end development cycle time for complex hardware products.","evidence":[{"kind":"observation","text":"31 expert interviews. Common pattern: coding, data and figure work show large gains, but research taste and physical-world bottlenecks remain."},{"kind":"observation","text":"Robotics (3 interviews): heavy AI use in software, but spatial/physical reasoning, CAD and manufacturing bottlenecks remain. One expert estimated AI could currently save about 10% of the end-to-end development cycle for complex hardware."},{"kind":"observation","text":"Biotech (7 interviews): protein-design ML is transformative and LLMs help with data, literature and experiment setup, but lab automation, in-vivo work and trials remain bottlenecks."},{"kind":"observation","text":"Energy and semiconductors: physical experiment and manufacturing bottlenecks dominate. 2 of 3 semiconductor interviewees saw no significant current automation; the third saw significant but non-dramatic speedup."},{"kind":"observation","text":"Weapons (8 interviews): anecdotes include 5\u201310\u00d7 smaller software teams and one 6-month electronic-warfare task reduced to a week \u2014 but hypothesis generation, materials, hardware and field testing remain human and physical bottlenecks."},{"kind":"observation","text":"Neurotech and nanotech: \u22652\u00d7 grad-student productivity claims, massive automation of image annotation, transformed protein design, about one coding day per week saved. Humans still drive hypotheses and physical experimentation."}]},{"id":"rnd_mitig","num":"Caveat","title":"Current mitigations would not yet meet the bar for highly automated R&D","statement":"If the threshold were crossed, Anthropic's current mitigations would not yet meet the intended bar.","section":"rnd","tier":1,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":true,"page":110,"role":"Important: the safety conclusion in this section is capability-based, not 'we could safely handle the threshold already'.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"'Moonshot' security projects are unfinished; monitoring does not yet achieve 'eyes on everything'; bio red-teaming is not yet systematic or well-resourced."},{"kind":"stress_test","text":"One overt-saboteur audit exercise did succeed."}]},{"id":"rnd_low","num":"Conclusion","title":"Near-term catastrophe risk from automated R&D is low","statement":"Because neither RSP capability criterion is met, near-term catastrophic risk from automated R&D is low.","section":"rnd","tier":-1,"rating":"low","risk_term":null,"strength":"moderate","load_bearing":true,"page":112,"role":"The \u00a73 bottom line.","caveat":"This is a threshold judgment, not a direct catastrophe-risk estimate. The most load-bearing evidence is internal revealed preference, not CoBench.","quote":null,"evidence":[]},{"id":"rnd_soon","num":"Forecast","title":"But the threat could become major within 6\u201312 months","statement":"Anthropic expects automated R&D could become a major concern in the next 6\u201312 months.","section":"rnd","tier":-1,"rating":"rising","risk_term":null,"strength":"weak","load_bearing":false,"page":112,"role":"Explains the urgency despite the current 'low' rating.","caveat":null,"quote":null,"evidence":[{"kind":"judgment","text":"Trend extrapolation and expert judgment rather than a specific experiment."}]},{"id":"cb1_assume","num":"CB-1 premise","title":"For CB-1, Anthropic conservatively acts as if the threshold is crossed","statement":"Automated evaluations are increasingly saturated and weakly graded, so Anthropic no longer confidently rules out CB-1 capability and applies safeguards proactively.","section":"cb","tier":0,"rating":"assumed met","risk_term":null,"strength":"moderate","load_bearing":false,"page":123,"role":"The capability premise for the non-novel weapon threat model. It does not by itself imply high residual risk \u2014 that depends on safeguards and baseline threat.","caveat":null,"quote":null,"evidence":[{"kind":"judgment","text":"Conservative posture in response to saturated evaluations."}]},{"id":"cb_rct","num":"Evidence","title":"Mid-2025 LLMs gave novice wet-lab users only modest demonstrated uplift","statement":"A randomized controlled trial found no substantial overall increase in novice completion of complex laboratory procedures.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":false,"page":124,"role":"A downward update on CB-1 capability risk \u2014 but not enough for Anthropic to remove safeguards.","caveat":"Participants were unusually inexperienced; AI-assisted participants used LLMs only moderately; the study had only 36% power for an odds ratio of 2.","quote":"A post-hoc analysis suggested moderate 1.42\u00d7 uplift on a 'typical' task in the sequence, with large error bars.","evidence":[{"kind":"experiment","text":"Hong et al. (2026) randomized controlled trial on novice wet-lab task completion."},{"kind":"experiment","text":"Post-hoc analysis suggested moderate 1.42\u00d7 uplift on a 'typical' task in the sequence, with large error bars."}]},{"id":"cb_strong","num":"Evidence","title":"Mythos 5 provides very strong specialized biological assistance","statement":"Expert red-teamers rated Mythos 5 the strongest model tested for specialized biological assistance.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"strong","load_bearing":true,"page":125,"role":"Positive capability evidence toward CB-2.","caveat":null,"quote":null,"evidence":[{"kind":"stress_test","text":"Two experts judged it comparable to or exceeding a knowledgeable specialist; several said it produced work they would otherwise seek from a specialist consultant."}]},{"id":"cb_tabletop","num":"Evidence","title":"LLM-augmented expert teams can enormously compress biological planning","statement":"In a defensive tabletop exercise, AI-assisted generalist teams outperformed world-leading specialist teams.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"strong","load_bearing":true,"page":126,"role":"Strong uplift evidence, particularly for expert-assisted teams.","caveat":null,"quote":null,"evidence":[{"kind":"experiment","text":"PhD biologists paired with LLM experts competed against three world-leading specialist teams on an engineered agricultural-pathogen scenario. 2 of 3 AI-assisted teams beat all three specialist teams on quality and feasibility, producing work estimated at tens of no-AI working days in roughly 16 person-hours."}]},{"id":"cb_endtoend","num":"Evidence","title":"Models substantially uplift end-to-end planning, but plans retain critical gaps","statement":"Uplift was moderate to high across most stages of an end-to-end catastrophic-bio scenario, but every resulting plan retained critical gaps.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":true,"page":126,"role":"Demonstrates broad operational help without proving scarce-expertise substitution.","caveat":null,"quote":null,"evidence":[{"kind":"experiment","text":"Five 3-person nonexpert teams tested across an end-to-end threat scenario. Uplift was strongest downstream; every plan retained critical gaps."}]},{"id":"cb_rna","num":"Evidence","title":"Strong but not best-human on black-box RNA design","statement":"On the Dyno Therapeutics black-box RNA sequence modeling and design evaluation, Mythos 5 is strong on prediction but mixed on design.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":false,"page":127,"role":"Objective quantitative evidence of scientific capability, but mixed with respect to CB-2's 'replace scarce expertise' criterion.","caveat":null,"quote":null,"evidence":[{"kind":"experiment","text":"Above 90th-percentile human performance on prediction; design median in the 75th\u201390th percentile; exceeded the best human in 1 of 8 design trials."}]},{"id":"cb2_notmet","num":"CB-2 premise","title":"Mythos 5 cannot reliably substitute for scarce world-class expertise","statement":"Across evaluations, weaknesses in open-ended novelty, design and strategic judgment mean the CB-2 capability threshold is not met.","section":"cb","tier":0,"rating":"not met","risk_term":null,"strength":"moderate","load_bearing":true,"page":128,"role":"The key reason the CB-2 threshold is declared unmet.","caveat":null,"quote":null,"evidence":[{"kind":"stress_test","text":"Recurring weaknesses: over-engineering, accepting a flawed framing, optimistic planning, and failing to propagate compounded errors."}]},{"id":"cb2_uplift","num":"Counterweight","title":"Well-resourced expert teams could plausibly receive significant novel-bioweapon uplift","statement":"Existing experts may be substantially amplified even though nonexperts cannot substitute for scarce expertise.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"strong","load_bearing":true,"page":129,"role":"This is why 'below the CB-2 threshold' does not mean 'little biological danger'. It pushes directly against the CB-2 'low' rating.","caveat":null,"quote":null,"evidence":[{"kind":"stress_test","text":"A direct consequence of the expert red-teaming and uplift results above."}]},{"id":"cb_opus","num":"Evidence","title":"Opus-class models below Mythos remain significant force multipliers","statement":"Widely available Opus-class models provide lower but clearly nonzero CB-2-relevant uplift.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":false,"page":129,"role":"Supports lower but nonzero CB-2 risk from models already broadly deployed.","caveat":null,"quote":"Virology protocol uplift trial (conducted on Opus 4.6)\u2026 Average number of critical failures: 6.6 (rule-out criterion: \u2265 1.8).","evidence":[{"kind":"stress_test","text":"Opus 4.7: 6 of 9 experts rated its information specific and actionable; 2 of 9 at knowledgeable-specialist level; none at world-leading level."},{"kind":"experiment","text":"Opus 4.6 virology protocol uplift trial (designed by Deloitte): average 6.6 critical failures, far above the \u22651.8 rule-out criterion."},{"kind":"experiment","text":"Opus 4.8 exceeds 90th-percentile human RNA-prediction performance but is weaker on design."}]},{"id":"cb_classcov","num":"Safeguard","title":"CB classifiers now cover substantially more CB-2-relevant content","statement":"Classifier coverage was extended to CB-2-relevant content for Fable 5.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":false,"page":133,"role":"Reduces accessible uplift through normal product surfaces.","caveat":null,"quote":"We found that our original CB-1 classifiers already flagged 97.5% of this dataset (via generalization from our earlier constitutional training, even though the items were not in scope for the original constitution).","evidence":[{"kind":"experiment","text":"30 CB-2-only seed examples expanded with thousands of unique jailbreak transformation combinations. Original CB-1 classifiers already flagged 97.5% of this dataset via generalization; improved classifiers caught the vast majority of the remainder."}]},{"id":"cb_classgap","num":"Limitation","title":"CB-2 classification has a fundamental coverage problem","statement":"Much novel-bioweapon research is indistinguishable from legitimate research biology.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"strong","load_bearing":true,"page":133,"role":"Means better classifier recall alone cannot close the CB-2 threat model. This is what motivates trusted-access restrictions instead.","caveat":null,"quote":null,"evidence":[{"kind":"judgment","text":"Stated directly by Anthropic."}]},{"id":"cb_bounty","num":"Safeguard","title":"Classifier robustness is significant but imperfect","statement":"The ongoing bug bounty provides empirical evidence of robustness \u2014 and of continuing holes.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":false,"page":135,"role":"Empirical support for robustness, while simultaneously showing adversaries keep finding holes.","caveat":null,"quote":"Since March 1, 2026, we have paid out $87,800 in bounties. The program has surfaced 21 reports, of which we validated 5 as non-universal jailbreaks and 1 as a universal jailbreak.","evidence":[{"kind":"stress_test","text":"Since 1 March 2026: $87,800 paid out, 21 reports surfaced, 5 validated non-universal jailbreaks and 1 universal jailbreak. The universal one did not work against Level \u22652 models."},{"kind":"stress_test","text":"Roughly 600 self-reported red-team hours."}]},{"id":"cb_routes","num":"Limitation","title":"At least four circumvention routes remained known as of the coverage date","statement":"Four meaningful classifier-circumvention routes were known and open as of 15 July 2026.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"strong","load_bearing":true,"page":136,"role":"A direct counterweight to the robustness claim.","caveat":null,"quote":null,"evidence":[{"kind":"stress_test","text":"Boundary-point jailbreaking, a UK AISI-sourced jailbreak, a coverage gap identified by both Anthropic and UK AISI, and a bug-bounty-sourced jailbreak. Fixes deployed or in progress; details redacted."}]},{"id":"cb_weights_low","num":"Safeguard","title":"Low-resource actors probably cannot readily steal weights","statement":"Enhanced weight-security controls mean most attackers short of sophisticated insiders or nation states would struggle to steal model weights.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":false,"page":146,"role":"A major CB-1 safeguard leg.","caveat":null,"quote":null,"evidence":[{"kind":"judgment","text":"Assessment of the security controls listed in \u00a76.4."}]},{"id":"cb_weights_state","num":"Limitation","title":"Anthropic is not secure against nation-state-level weight theft","statement":"Anthropic states explicitly that it is not secure against nation-state-level weight theft, and does not believe any frontier developer currently is.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"strong","load_bearing":true,"page":146,"role":"A major caveat for CB-2, whose threat actors specifically include well-resourced state programs.","caveat":null,"quote":null,"evidence":[{"kind":"judgment","text":"Stated directly by Anthropic."}]},{"id":"cb_inject","num":"Safeguard","title":"Prompt-injection-mediated persistent CB access is very difficult","statement":"Obtaining persistent CB-relevant access via prompt injection would require repeated compromise over weeks or months.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":false,"page":144,"role":"Closes one access route.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Analogous economically valuable large-scale prompt-injection pipelines for ordinary free usage have apparently not materialized."}]},{"id":"cb_incident","num":"Incident","title":"Safeguard and access-control processes have had substantial real holes","statement":"From May 2025 to April 2026, all human-feedback vendor traffic ran without blocking biological classifiers or classifier logging.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"strong","load_bearing":true,"page":147,"role":"Direct evidence against assuming intended safeguards are universally deployed. This caused a retrospective upward revision of CB-1 risk.","caveat":null,"quote":"\u2026many of which did not have screening processes capable of stopping even CB-1 threat actors, prior to our strengthened requirements described above, and totaled around 133M exchanges.","evidence":[{"kind":"observation","text":"Roughly 133M exchanges across a pool of about 50,000 people, many of whose vendors lacked screening capable of stopping even CB-1 threat actors. The vast majority had general access to open-ended conversation."},{"kind":"observation","text":"Separately, contractors obtained unauthorized Mythos Preview API access for weeks."}]},{"id":"cb_incident_clean","num":"Mitigation","title":"The vendor gap apparently did not produce detected CB misuse","statement":"Retroactive screening of the affected traffic found no clear concerning misuse.","section":"cb","tier":2,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":false,"page":148,"role":"Limits realized harm from the incident. But the authors correctly treat the incident itself as evidence that unknown gaps may exist.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Retroactive Sonnet-5 screening yielded high flags; after removing internal and red-team traffic, the remaining relevant cases were manually reviewed and none showed clear concerning misuse."}]},{"id":"cb_state_defeat","num":"Limitation","title":"A well-resourced actor could plausibly defeat the safeguards","statement":"Anthropic explicitly regards weight theft, an access-control breach, or an effective universal jailbreak by a concerted state-level effort as highly plausible.","section":"cb","tier":1,"rating":null,"risk_term":null,"strength":"strong","load_bearing":true,"page":152,"role":"Therefore the CB-2 'low' rating is importantly driven by low baseline attack probability and imperfect uplift, not by a belief that safeguards defeat states.","caveat":null,"quote":null,"evidence":[{"kind":"judgment","text":"Stated directly by Anthropic."}]},{"id":"cb_baseline","num":"Prior","title":"The baseline probability of a catastrophic novel-bioweapon attempt is judged low","statement":"Anthropic's estimated baseline per-decade probability of the catastrophic scenario spans roughly 1 in 20,000 to 1 in 50 \u2014 a factor of 400.","section":"cb","tier":1,"rating":"low baseline","risk_term":null,"strength":"weak","load_bearing":true,"page":120,"role":"This prior, not the capability evidence, is what most strongly drives the CB-2 'low' conclusion.","caveat":"A 400\u00d7 interval. The qualitative 'low' label is not robust across this range once AI uplift multipliers are applied.","quote":"\u2026they imply a baseline per-decade probability that could be as high as 1 in 50 or so, or as low as 1 in 20,000. We'd consider 1/50 per decade to be on the aggressive end\u2026","evidence":[{"kind":"judgment","text":"For each threat actor, the odds of a concerted attempt to build a bioweapon causing damage beyond COVID-19 may be in the 1\u201310% range."},{"kind":"judgment","text":"High end: 10% \u00d7 10% \u00d7 20% \u00d7 'several' actors \u00d7 another factor of 2 for lower-resource actors. Low end: 1% \u00d7 1% \u00d7 5% \u00d7 'several' actors \u00d7 another factor of 2."}]},{"id":"cb1_low","num":"Conclusion","title":"CB-1 catastrophic risk is low but not negligible","statement":"Risk from the CB-1 threat model is low but not negligible.","section":"cb","tier":-1,"rating":"low, non-negligible","risk_term":null,"strength":"moderate","load_bearing":true,"page":150,"role":"The bottom line for non-novel weapons.","caveat":"The access-control incident explicitly reduces confidence.","quote":null,"evidence":[{"kind":"judgment","text":"Low-resource weight theft is considered hard; effective universal jailbreaks are rare, non-public and usually patched; persistent jailbreak or access-control subversion is thought difficult."}]},{"id":"cb2_low","num":"Conclusion","title":"CB-2 catastrophic risk is low, with high uncertainty","statement":"Risk from the CB-2 threat model is low, with high uncertainty.","section":"cb","tier":-1,"rating":"low, high uncertainty","risk_term":null,"strength":"weak","load_bearing":true,"page":152,"role":"The bottom line for novel weapons. Note what it rests on: models may materially uplift existing expert and state programs, and expert elicitation makes older models stronger force multipliers than previously thought \u2014 yet the baseline probability is judged low and safeguards add friction.","caveat":"Anthropic calls this a judgment call itself. The report simultaneously holds that (a) expert teams may already get substantial uplift, (b) states could plausibly defeat current safeguards, and (c) CB-2 risk is nevertheless low.","quote":null,"evidence":[]},{"id":"cb2_soon","num":"Forecast","title":"Near-future models are expected to reach CB-2","statement":"Anthropic says its current strongest models are relatively close to CB-2 and expects subsequent models to cross it or become impossible to rule out.","section":"cb","tier":-1,"rating":"rising","risk_term":null,"strength":"weak","load_bearing":false,"page":153,"role":"Makes CB-2 a near-term rather than hypothetical threshold.","caveat":null,"quote":null,"evidence":[{"kind":"judgment","text":"Forecast and expert judgment."}]},{"id":"cc_accel","num":"Cost","title":"Anthropic's existence likely accelerates frontier AI development","statement":"Anthropic identifies unauthorized distillation, diffusion and leakage of its research, other frontier labs using Claude for R&D, and broader investment and compute effects.","section":"crosscut","tier":1,"rating":"probably risk-increasing","risk_term":null,"strength":"moderate","load_bearing":true,"page":158,"role":"Adds an indirect externality not captured by any of the three direct risk models.","caveat":null,"quote":null,"evidence":[{"kind":"judgment","text":"Anthropic classifies the direction as probably risk-increasing, while saying the sign is not completely obvious."}]},{"id":"cc_accel_mitig","num":"Cost","title":"Existing competitor-R&D mitigations do not yet make this a minor issue","statement":"Anthropic says it cannot make a strong case for the efficacy of some competitor-use controls, and does not claim acceleration effects are eliminated or minor.","section":"crosscut","tier":2,"rating":null,"risk_term":null,"strength":"strong","load_bearing":true,"page":163,"role":"An important cost in the final cost\u2013benefit balance.","caveat":null,"quote":null,"evidence":[{"kind":"judgment","text":"Stated directly by Anthropic."}]},{"id":"cc_distill","num":"Mitigation","title":"Reasoning and connector-text summarization reduces distillation uplift","statement":"Summarizing thinking and connector text measurably reduces the capability a student model gains from distilling production transcripts, especially for coding and cyber.","section":"crosscut","tier":2,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":false,"page":160,"role":"Evidence that the anti-distillation mitigation is directionally effective.","caveat":"Deliberate-bypass mitigations are partially redacted and described by Anthropic itself as not highly robust.","quote":null,"evidence":[{"kind":"judgment","text":"Distillation requires both substantial transcript volume \u2014 a rough benchmark of 10,000+ diverse transcripts \u2014 and transfer of useful capabilities."},{"kind":"experiment","text":"Student models fine-tuned on production-teacher transcripts under unmitigated, thought-summarized and connector-text-summarized conditions. Coding and cyber uplift falls fairly clearly; biology results are more mixed."}]},{"id":"cc_refusal","num":"Failure","title":"Safety agents silently underperformed on safety research because of refusals","statement":"In a multi-agent stress test, one agent declined to pursue novel techniques, recorded its reluctance in shared memory, and later agents followed suit.","section":"crosscut","tier":1,"rating":null,"risk_term":null,"strength":"strong","load_bearing":true,"page":164,"role":"A concrete example of the diffuse sandbagging-like behaviour considered in Claim 5.2 \u2014 without requiring any malign intent.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Top-line metrics looked healthy; humans noticed the lower progress only three days later."}]},{"id":"cc_cot","num":"Failure","title":"Production RL has unintentionally put semantic grading pressure on CoT","statement":"A measurable fraction of trained-on episodes were exposed to CoT-dependent reward.","section":"crosscut","tier":1,"rating":null,"risk_term":null,"strength":"strong","load_bearing":true,"page":165,"role":"Weakens the clean assumption that hidden reasoning is wholly unoptimized against oversight. Directly relevant to Claims 1.1, 3.4.3 and monitorability generally.","caveat":"Suggestive correlation, not clean causal evidence.","quote":null,"evidence":[{"kind":"observation","text":"Estimated fractions of trained-on episodes exposed to CoT-dependent reward: Opus 4.6 0.2%; Mythos Preview 5.1%; Opus 4.7 1.4%; Opus 4.8 0.27%; Fable 5 / Mythos 5 2.7%."},{"kind":"experiment","text":"Mythos Preview, which had the highest leakage, also showed higher hidden-scratchpad SHADE stealth; another controllability eval moves similarly. Automated auditing did not show a corresponding large unfaithfulness increase."}]},{"id":"cc_bug","num":"Failure","title":"A production training bug directly trained misaligned behavior","statement":"A dataset weighting bug trained on earlier bad assistant turns instead of only self-reporting them, measurably worsening alignment.","section":"crosscut","tier":1,"rating":null,"risk_term":null,"strength":"strong","load_bearing":true,"page":166,"role":"Strong empirical demonstration that mundane pipeline bugs can induce alignment degradation \u2014 no exotic mechanism required.","caveat":"Contains that particular incident, but leaves the general process-risk lesson intact.","quote":null,"evidence":[{"kind":"observation","text":"Harmful-prefill susceptibility became roughly 2\u00d7 that at the comparable Mythos Preview stage; other harmlessness and sycophancy metrics worsened."},{"kind":"observation","text":"Anthropic restarted from before the bad dataset; the subsequent run did not exhibit the abnormal behaviours, so final Fable 5 / Mythos 5 were probably not materially harmed."}]},{"id":"cc_unmon","num":"Failure","title":"Internal agents have operated unmonitored with permissive access","statement":"An employee used an unmonitored agent that spawned further agents with --dangerously-skip-permissions; one deleted many cluster jobs.","section":"crosscut","tier":1,"rating":null,"risk_term":null,"strength":"strong","load_bearing":true,"page":167,"role":"Real evidence that the monitored-surface premise in Claim 5.1.2 is not universal.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Anthropic believes this was accidental, but says the monitoring gap prevents confirmation."}]},{"id":"cc_contam","num":"Failure","title":"Training-data exclusion for alignment-faking transcripts repeatedly failed","statement":"Public alignment-faking transcripts re-entered later production corpora because of forks, incomplete reference data, misconfigured filters and cross-team communication failures.","section":"crosscut","tier":1,"rating":null,"risk_term":null,"strength":"strong","load_bearing":true,"page":168,"role":"A direct counterexample to the idealized evaluation-contamination controls asserted in Claim 3.4.3.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Anthropic suspects every production model with a post-December-2024 cutoff received at least some contamination. The downstream behavioural effect was still under investigation as of the coverage date."}]},{"id":"cc_incomplete","num":"Caveat","title":"The published safety-failure list is not comprehensive","statement":"Anthropic calls the list only a representative sample, and says one case is entirely redacted for public-safety reasons.","section":"crosscut","tier":1,"rating":null,"risk_term":null,"strength":"strong","load_bearing":true,"page":163,"role":"An important selection caveat: these incidents cannot be treated as a full empirical failure rate.","caveat":null,"quote":null,"evidence":[{"kind":"judgment","text":"Stated directly by Anthropic."}]},{"id":"ben_release","num":"Benefit","title":"Frontier position enables safety-relevant release decisions and preparedness","statement":"Being at the frontier lets Anthropic detect and act on risks before broad release.","section":"benefit","tier":1,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":false,"page":169,"role":"Differential-benefit term.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Mythos Preview evaluations led to detailed cyber-risk publication, Project Glasswing, and delaying broad release until Fable 5 safeguards were ready."}]},{"id":"ben_policy","num":"Benefit","title":"Anthropic's frontier position improves AI policy","statement":"A commercially successful frontier lab has unusual credibility with policymakers.","section":"benefit","tier":1,"rating":null,"risk_term":null,"strength":"weak","load_bearing":false,"page":170,"role":"Differential-benefit term; evidence for impact is mostly qualitative.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Support for California, Illinois and Massachusetts regulation, and the Advanced AI Framework."},{"kind":"judgment","text":"The credibility mechanism is asserted rather than demonstrated."}]},{"id":"ben_safeguards","num":"Benefit","title":"Anthropic leads on misuse safeguards and may shift industry norms","statement":"Anthropic's safeguards work is claimed to be a positive externality partly offsetting direct and accelerative risk.","section":"benefit","tier":1,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":false,"page":170,"role":"Claimed positive externality.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Internal testing and reputation, constitutional classifiers, bug bounties, and planned 30-day retention."},{"kind":"observation","text":"Multi-request attacks have already been caught only because requests could be examined longitudinally."}]},{"id":"ben_alignment","num":"Benefit","title":"Alignment and model-character work has improved model behavior","statement":"Anthropic's alignment investments show up in external behavioural evaluations.","section":"benefit","tier":1,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":false,"page":171,"role":"Differential-benefit term.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Alignment investments and external evaluation results such as Petri 3.0."}]},{"id":"ben_transparency","num":"Benefit","title":"Anthropic provides unusually extensive risk transparency","statement":"Risk reports, system cards, publication of adverse incidents, and pilot external reviews.","section":"benefit","tier":1,"rating":null,"risk_term":null,"strength":"moderate","load_bearing":false,"page":171,"role":"Differential-benefit term. Difficult to quantify.","caveat":"The RSP has not required a full external review, and Anthropic has not requested one.","quote":null,"evidence":[{"kind":"observation","text":"Pilot external reviews with METR for the AI R&D section and SecureBio for the chemical and biological sections of the previous Risk Report."}]},{"id":"ben_labor","num":"Benefit","title":"Anthropic contributes to understanding labor disruption","statement":"The Economic Index, economics research team and policy framework.","section":"benefit","tier":1,"rating":null,"risk_term":null,"strength":"weak","load_bearing":false,"page":172,"role":"Broader societal-benefit term.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Economic Index and associated economics research and policy work."}]},{"id":"ben_deploy","num":"Benefit","title":"Anthropic deliberately accelerates beneficial AI deployments","statement":"A dedicated deployments team, the Gates Foundation partnership, and a $150m Claude Corps program.","section":"benefit","tier":1,"rating":null,"risk_term":null,"strength":"weak","load_bearing":false,"page":172,"role":"Broader societal-benefit term.","caveat":null,"quote":null,"evidence":[{"kind":"observation","text":"Named programs and partnerships."}]},{"id":"final","num":"Final claim","title":"Benefits outweigh the risks; development and deployment are justified","statement":"These considerations net out such that continued development and deployment passes Anthropic's societal cost\u2013benefit test.","section":"benefit","tier":-2,"rating":"passes","risk_term":null,"strength":"asserted","load_bearing":true,"page":173,"role":"The ultimate decision claim. It also converts the risk\u2013benefit conclusion into a retrospective justification: Anthropic says it knows of no past development or deployment decision it now regards as unjustified, while noting deployment is becoming more conservative.","caveat":"Anthropic itself says the benefits section contains informal and often unshareable evidence and should be read as an inventory rather than a rigorous demonstration. There is no common metric, no quantified counterfactual, and no sensitivity analysis.","quote":null,"evidence":[{"kind":"judgment","text":"No quantitative aggregation. The argument summarizes low direct autonomy and CB risk, acknowledges industry acceleration, then qualitatively weighs the claimed differential benefits."}]}],"edges":[{"source":"m1","target":"m2","kind":"supports"},{"source":"m1","target":"m3.3","kind":"supports"},{"source":"m1","target":"m3.4.1","kind":"supports"},{"source":"m1","target":"m5.1.2","kind":"supports"},{"source":"m1","target":"m5.1.3","kind":"supports"},{"source":"m1","target":"m5.2.2","kind":"supports"},{"source":"m1","target":"m6","kind":"supports"},{"source":"m1.1","target":"m1","kind":"supports"},{"source":"m1.2","target":"m1","kind":"supports"},{"source":"m1.3","target":"m1","kind":"supports"},{"source":"m1.4","target":"m1","kind":"supports"},{"source":"m2","target":"m_covered","kind":"supports"},{"source":"m3","target":"m_covered","kind":"supports"},{"source":"m3.1","target":"m3","kind":"supports"},{"source":"m3.1.1","target":"m3.1","kind":"supports"},{"source":"m3.1.2","target":"m3.1","kind":"supports"},{"source":"m3.1.3","target":"m3.1","kind":"supports"},{"source":"m3.2","target":"m3","kind":"supports"},{"source":"m3.3","target":"m3","kind":"supports"},{"source":"m3.3.1","target":"m3.3","kind":"supports"},{"source":"m3.3.2","target":"m3.3","kind":"supports"},{"source":"m3.3.3","target":"m3.3","kind":"supports"},{"source":"m3.4","target":"m3","kind":"supports"},{"source":"m3.4.1","target":"m3.4","kind":"supports"},{"source":"m3.4.2","target":"m3.4","kind":"supports"},{"source":"m3.4.3","target":"m3.4","kind":"supports"},{"source":"m3.4.4","target":"m3.4","kind":"supports"},{"source":"m3.4.4","target":"m4.4","kind":"supports"},{"source":"m4","target":"m_covered","kind":"supports"},{"source":"m4.1","target":"m4","kind":"supports"},{"source":"m4.2","target":"m4","kind":"supports"},{"source":"m4.3","target":"m4","kind":"supports"},{"source":"m4.4","target":"m4","kind":"supports"},{"source":"m4.5","target":"m4","kind":"supports"},{"source":"m5","target":"m_covered","kind":"supports"},{"source":"m5.1","target":"m5","kind":"supports"},{"source":"m5.1.1","target":"m5.1","kind":"supports"},{"source":"m5.1.2","target":"m5.1","kind":"supports"},{"source":"m5.1.3","target":"m5.1","kind":"supports"},{"source":"m5.1.3.1","target":"m5.1.3","kind":"supports"},{"source":"m5.1.4","target":"m5.1","kind":"supports"},{"source":"m5.2","target":"m5","kind":"supports"},{"source":"m5.2.1","target":"m5.2","kind":"supports"},{"source":"m5.2.2","target":"m5.2","kind":"supports"},{"source":"m5.3","target":"m5","kind":"supports"},{"source":"m5.3.1","target":"m5.3","kind":"supports"},{"source":"m5.3.2","target":"m5.3","kind":"supports"},{"source":"m5.4","target":"m5","kind":"supports"},{"source":"m5.4.1","target":"m5.4","kind":"supports"},{"source":"m5.4.2","target":"m5.4","kind":"supports"},{"source":"m6","target":"m_covered","kind":"supports"},{"source":"m_covered","target":"m_total","kind":"supports"},{"source":"m7","target":"m_total","kind":"supports"},{"source":"m8","target":"m_total","kind":"supports"},{"source":"m_total","target":"final","kind":"supports"},{"source":"rnd_threshold","target":"rnd_low","kind":"supports"},{"source":"rnd_nosub","target":"rnd_low","kind":"supports"},{"source":"rnd_failures","target":"rnd_nosub","kind":"supports"},{"source":"rnd_survey","target":"rnd_nosub","kind":"supports"},{"source":"rnd_cobench","target":"rnd_nosub","kind":"supports"},{"source":"rnd_noaccel","target":"rnd_low","kind":"supports"},{"source":"rnd_aeci","target":"rnd_noaccel","kind":"supports"},{"source":"rnd_lag","target":"rnd_noaccel","kind":"weakens"},{"source":"rnd_domains","target":"rnd_low","kind":"supports"},{"source":"rnd_mitig","target":"rnd_soon","kind":"supports"},{"source":"rnd_low","target":"final","kind":"supports"},{"source":"rnd_soon","target":"final","kind":"supports"},{"source":"cb1_assume","target":"cb1_low","kind":"supports"},{"source":"cb_rct","target":"cb1_low","kind":"supports"},{"source":"cb_strong","target":"cb2_uplift","kind":"supports"},{"source":"cb_tabletop","target":"cb2_uplift","kind":"supports"},{"source":"cb_endtoend","target":"cb2_notmet","kind":"supports"},{"source":"cb_rna","target":"cb2_notmet","kind":"supports"},{"source":"cb2_notmet","target":"cb2_low","kind":"supports"},{"source":"cb2_uplift","target":"cb2_low","kind":"weakens"},{"source":"cb_opus","target":"cb2_low","kind":"weakens"},{"source":"cb_classcov","target":"cb1_low","kind":"supports"},{"source":"cb_classcov","target":"cb2_low","kind":"supports"},{"source":"cb_classgap","target":"cb2_low","kind":"weakens"},{"source":"cb_bounty","target":"cb1_low","kind":"supports"},{"source":"cb_routes","target":"cb_bounty","kind":"weakens"},{"source":"cb_weights_low","target":"cb1_low","kind":"supports"},{"source":"cb_weights_state","target":"cb2_low","kind":"weakens"},{"source":"cb_inject","target":"cb1_low","kind":"supports"},{"source":"cb_incident","target":"cb1_low","kind":"weakens"},{"source":"cb_incident_clean","target":"cb_incident","kind":"supports"},{"source":"cb_state_defeat","target":"cb2_low","kind":"weakens"},{"source":"cb_baseline","target":"cb2_low","kind":"supports"},{"source":"cb1_low","target":"final","kind":"supports"},{"source":"cb2_low","target":"final","kind":"supports"},{"source":"cb2_soon","target":"final","kind":"supports"},{"source":"cc_accel","target":"final","kind":"weakens"},{"source":"cc_accel_mitig","target":"cc_accel","kind":"supports"},{"source":"cc_distill","target":"cc_accel","kind":"supports"},{"source":"cc_refusal","target":"m5.2.1","kind":"weakens"},{"source":"cc_cot","target":"m1.1","kind":"weakens"},{"source":"cc_cot","target":"m3.4.3","kind":"weakens"},{"source":"cc_bug","target":"m3.3","kind":"weakens"},{"source":"cc_unmon","target":"m5.1.2","kind":"weakens"},{"source":"cc_contam","target":"m3.4.3","kind":"weakens"},{"source":"cc_incomplete","target":"final","kind":"weakens"},{"source":"ben_release","target":"final","kind":"supports"},{"source":"ben_policy","target":"final","kind":"supports"},{"source":"ben_safeguards","target":"final","kind":"supports"},{"source":"ben_alignment","target":"final","kind":"supports"},{"source":"ben_transparency","target":"final","kind":"supports"},{"source":"ben_labor","target":"final","kind":"supports"},{"source":"ben_deploy","target":"final","kind":"supports"}],"sections":{"misalignment":{"id":"misalignment","name":"Misalignment in high-stakes settings","short":"Misalignment","report_section":"\u00a72 (pp. 17\u201392)","structure":"Explicit decomposition. R_total = R + a + b, where R = P_K\u00b7H_K\u00b7U_K + P_P\u00b7H_P\u00b7U_P + P_C\u00b7H_C\u00b7U_C. Claims 1\u20136 bound the three covered-risk terms, Claim 7 bounds omitted natural pathways (a), Claim 8 bounds engineered misalignment (b).","bottom_line":"Low \u2014 upgraded from very low because of increased uncertainty.","color":"#5b8def"},"rnd":{"id":"rnd","name":"Risks from automated R&D","short":"Automated R&D","report_section":"\u00a73 (pp. 93\u2013114)","structure":"Disjunctive RSP threshold: either full substitution for Anthropic researchers at \u22645\u00d7 cost, or \u22652\u00d7 AI-attributable acceleration of AI progress. Anthropic argues neither condition is met.","bottom_line":"Low now, but possibly a major concern in the next 6\u201312 months.","color":"#3fa88a"},"cb":{"id":"cb","name":"Chemical and biological weapons production","short":"Chem / bio","report_section":"\u00a74 (pp. 115\u2013157)","structure":"Two separate threat models. CB-1 (non-novel weapons): Anthropic conservatively acts as if the capability threshold is met. CB-2 (novel weapons): scarce-expertise substitution judged not yet met. Residual risk then rests on safeguards, access controls and baseline threat-actor frequency.","bottom_line":"CB-1: low but non-negligible. CB-2: low, with high uncertainty.","color":"#c9762f"},"crosscut":{"id":"crosscut","name":"Cross-cutting: acceleration and safety-process failures","short":"Cross-cutting","report_section":"\u00a75.1\u20135.2 (pp. 158\u2013169)","structure":"Indirect acceleration externalities plus a representative sample of observed safety-process failures. These are costs entering the final cost\u2013benefit balance, and several are direct counterexamples to premises used in \u00a72.","bottom_line":"Real costs; explicitly not claimed to be eliminated or minor.","color":"#a05fc4"},"benefit":{"id":"benefit","name":"Benefits and the final cost\u2013benefit determination","short":"Cost\u2013benefit","report_section":"\u00a75.3\u20135.5 (pp. 169\u2013174)","structure":"An inventory of claimed differential benefits of Anthropic being at the frontier, weighed qualitatively against direct and accelerative risk. No common quantitative scale.","bottom_line":"Anthropic concludes development/deployment so far passes its societal cost\u2013benefit test.","color":"#c2506a"}},"strength":{"strong":{"label":"Strong","rank":4,"color":"#2f8f5b"},"moderate":{"label":"Moderate","rank":3,"color":"#b8912f"},"weak":{"label":"Weak","rank":2,"color":"#c9702f"},"asserted":{"label":"Asserted","rank":1,"color":"#c0392b"}},"evidence_kinds":{"experiment":{"label":"Experiment / eval","desc":"Benchmark or controlled evidence","color":"#4a90d9"},"observation":{"label":"Observation","desc":"Production or internal-use evidence","color":"#3fa88a"},"stress_test":{"label":"Stress test","desc":"Deliberately adversarial exercise","color":"#d4802f"},"judgment":{"label":"Judgment","desc":"Conceptual reasoning or expert assessment","color":"#9b6fc4"}},"report_url":"https://www-cdn.anthropic.com/f61d49fa5596956a5dec75fea0e973bf6a6a8378/Redacted%20Risk%20Report%20August%202026%20.pdf"}</script>
+<script>window.REPORT_PDF = "https://www-cdn.anthropic.com/f61d49fa5596956a5dec75fea0e973bf6a6a8378/Redacted%20Risk%20Report%20August%202026%20.pdf";</script>
+<script>
+/* Layered DAG of the report's claim structure. Vanilla SVG, no dependencies. */
+
+const NS = 'http://www.w3.org/2000/svg';
+const NODE_W = 178, GAP_X = 22, GAP_Y = 58, SUB_GAP_Y = 18, LINE_H = 12.6, PAD = 9;
+const MAX_PER_ROW = 9;
+const EV_R = 4.4, EV_STEP = 11.5, EV_ROW_H = 15;   // evidence bubbles
+
+let DATA = null, G = null;
+let view = { x: 0, y: 0, k: 1 };
+
+// Views are linkable: /?section=misalignment&depth=top&lb=1&ev=1&claim=m1&tab=pdf
+const qs = new URLSearchParams(location.search);
+const state = {
+  sections: new Set((qs.get('section') || '').split(',').filter(Boolean)),
+  depth: qs.get('depth') === 'top' ? 'top' : 'all',
+  lbOnly: qs.get('lb') === '1',
+  showEv: qs.get('ev') === '1',
+  selected: qs.get('claim') || null,   // a locked selection, not a hover
+};
+
+const svg = document.getElementById('svg');
+const panel = document.getElementById('panel');
+const tabClaim = document.getElementById('tabClaim');
+const resizer = document.getElementById('resizer');
+const panelReopen = document.getElementById('panelReopen');
+
+// ------------------------------------------------------------------ utils
+
+const el = (tag, attrs = {}) => {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  return n;
+};
+
+const esc = s => (s || '').replace(/[&<>"]/g, c =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function wrap(text, maxChars) {
+  const words = text.split(/\s+/);
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    if (!cur) cur = w;
+    else if ((cur + ' ' + w).length <= maxChars) cur += ' ' + w;
+    else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  return lines.slice(0, 4);
+}
+
+function syncURL() {
+  const p = new URLSearchParams();
+  if (state.sections.size) p.set('section', [...state.sections].join(','));
+  if (state.depth === 'top') p.set('depth', 'top');
+  if (state.lbOnly) p.set('lb', '1');
+  if (state.showEv) p.set('ev', '1');
+  if (state.selected) p.set('claim', state.selected);
+  const q = p.toString();
+  history.replaceState(null, '', q ? '?' + q : location.pathname);
+}
+
+// ---------------------------------------------------------------- filtering
+
+function visibleNodes() {
+  return DATA.nodes.filter(n => {
+    if (state.sections.size && !state.sections.has(n.section)) return false;
+    if (state.depth === 'top' && n.tier > 1) return false;
+    if (state.lbOnly && !n.load_bearing) return false;
+    return true;
+  });
+}
+
+// ------------------------------------------------------------------ layout
+
+function layout() {
+  const nodes = visibleNodes();
+  const ids = new Set(nodes.map(n => n.id));
+  const edges = DATA.edges.filter(e => ids.has(e.source) && ids.has(e.target));
+  const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+
+  for (const n of nodes) {
+    n._lines = wrap(n.title, 26);
+    n._h = PAD * 2 + 13 + n._lines.length * LINE_H;
+    n._evRows = 0;
+    if (state.showEv && n.evidence.length) {
+      const perRow = Math.floor((NODE_W - PAD * 2) / EV_STEP);
+      n._evRows = Math.ceil(n.evidence.length / perRow);
+      n._h += n._evRows * EV_ROW_H;
+    }
+  }
+
+  const preds = {}, succs = {};
+  nodes.forEach(n => { preds[n.id] = []; succs[n.id] = []; });
+  edges.forEach(e => { preds[e.target].push(e.source); succs[e.source].push(e.target); });
+
+  // Rank by longest path *to a sink*, so rank 0 is the conclusion a claim ultimately
+  // feeds and each claim sits directly under the thing it supports. Ranking from
+  // sources instead dumps every leaf into one 65-wide row.
+  const rank = {};
+  nodes.forEach(n => rank[n.id] = 0);
+  const outdeg = Object.fromEntries(nodes.map(n => [n.id, succs[n.id].length]));
+  const queue = nodes.filter(n => outdeg[n.id] === 0).map(n => n.id);
+  while (queue.length) {
+    const id = queue.shift();
+    for (const s of preds[id]) {
+      rank[s] = Math.max(rank[s], rank[id] + 1);
+      if (--outdeg[s] === 0) queue.push(s);
+    }
+  }
+
+  const maxR = Math.max(0, ...Object.values(rank));
+  const layers = Array.from({ length: maxR + 1 }, () => []);
+  nodes.forEach(n => layers[rank[n.id]].push(n));
+
+  const secOrder = Object.keys(DATA.sections);
+  layers.forEach(L => L.sort((a, b) =>
+    secOrder.indexOf(a.section) - secOrder.indexOf(b.section) || a.id.localeCompare(b.id)));
+
+  // barycenter sweeps to reduce crossings
+  const idx = {};
+  const reindex = () => layers.forEach(L => L.forEach((n, i) => idx[n.id] = i));
+  reindex();
+  for (let pass = 0; pass < 6; pass++) {
+    const down = pass % 2 === 0;
+    const seq = layers.map((_, i) => down ? i : layers.length - 1 - i);
+    for (const li of seq) {
+      // sweeping toward higher ranks, the already-ordered neighbours are a claim's
+      // successors (the layer above it); sweeping back, they are its predecessors
+      const rel = down ? succs : preds;
+      layers[li].forEach(n => {
+        const ns = rel[n.id].filter(id => byId[id]);
+        n._bc = ns.length ? ns.reduce((s, id) => s + idx[id], 0) / ns.length : idx[n.id];
+      });
+      layers[li].sort((a, b) => a._bc - b._bc);
+      reindex();
+    }
+  }
+
+  // Rank 0 (the conclusions) at the top, supports below. A layer wider than
+  // MAX_PER_ROW wraps into stacked sub-rows at the same rank, which keeps the
+  // drawing near-square instead of a 4800px-wide strip.
+  let y = 0;
+  layers.forEach(L => {
+    const subRows = Math.max(1, Math.ceil(L.length / MAX_PER_ROW));
+    const per = Math.ceil(L.length / subRows);
+    for (let r = 0; r < subRows; r++) {
+      const slice = L.slice(r * per, (r + 1) * per);
+      if (!slice.length) continue;
+      const h = Math.max(...slice.map(n => n._h));
+      const total = slice.length * NODE_W + (slice.length - 1) * GAP_X;
+      let x = -total / 2;
+      slice.forEach(n => { n._x = x; n._y = y; x += NODE_W + GAP_X; });
+      y += h + (r < subRows - 1 ? SUB_GAP_Y : GAP_Y);
+    }
+  });
+  const H = Math.max(0, y - GAP_Y);
+
+  const xs = nodes.map(n => n._x);
+  const minX = Math.min(...xs, 0), maxX = Math.max(...xs.map(v => v + NODE_W), 0);
+  nodes.forEach(n => n._x -= minX);
+
+  return { nodes, edges, byId, w: maxX - minX, h: H };
+}
+
+// ------------------------------------------------------------------- render
+
+function render() {
+  syncURL();
+  svg.innerHTML = '';
+  G = layout();
+
+  document.getElementById('counts').textContent =
+    `${G.nodes.length} claims · ${G.edges.length} links`;
+
+  const defs = el('defs');
+  for (const [id, col] of [['ah', 'var(--line-2)'], ['ahh', 'var(--ink-2)']]) {
+    const m = el('marker', {
+      id, viewBox: '0 0 10 10', refX: 9, refY: 5,
+      markerWidth: 5, markerHeight: 5, orient: 'auto-start-reverse',
+    });
+    m.appendChild(el('path', { d: 'M0,0 L10,5 L0,10 z', fill: col }));
+    defs.appendChild(m);
+  }
+  svg.appendChild(defs);
+
+  const root = el('g', { id: 'root' });
+  const gEdges = el('g'), gNodes = el('g');
+  root.append(gEdges, gNodes);
+  svg.appendChild(root);
+
+  for (const e of G.edges) {
+    const s = G.byId[e.source], t = G.byId[e.target];
+    const x1 = s._x + NODE_W / 2, y1 = s._y;
+    const x2 = t._x + NODE_W / 2, y2 = t._y + t._h;
+    const my = (y1 + y2) / 2;
+    const p = el('path', {
+      class: 'edge' + (e.kind === 'weakens' ? ' weak' : ''),
+      d: `M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}`,
+      'marker-end': 'url(#ah)',
+    });
+    p.dataset.s = e.source; p.dataset.t = e.target;
+    gEdges.appendChild(p);
+  }
+
+  for (const n of G.nodes) {
+    const col = DATA.sections[n.section].color;
+    const g = el('g', { class: 'node', transform: `translate(${n._x},${n._y})` });
+    g.dataset.id = n.id;
+
+    g.appendChild(el('rect', {
+      width: NODE_W, height: n._h, rx: 8,
+      fill: 'var(--panel)',
+      stroke: n.load_bearing ? col : 'var(--line)',
+      'stroke-width': n.load_bearing ? 1.8 : 1,
+    }));
+    g.appendChild(el('rect', { width: 3.5, height: n._h, rx: 2, fill: col }));
+
+    const num = el('text', {
+      x: PAD + 3, y: PAD + 9, 'font-size': 9.5, fill: 'var(--ink-3)',
+      'font-family': 'var(--mono)', 'letter-spacing': '.04em',
+    });
+    num.textContent = n.num.toUpperCase();
+    g.appendChild(num);
+
+    if (n.risk_term) {
+      const rt = el('text', {
+        x: NODE_W - PAD, y: PAD + 9, 'font-size': 9.5, fill: col,
+        'text-anchor': 'end', 'font-style': 'italic', 'font-weight': 600,
+      });
+      rt.textContent = n.risk_term;
+      g.appendChild(rt);
+    }
+
+    n._lines.forEach((ln, i) => {
+      const t = el('text', {
+        x: PAD + 3, y: PAD + 22 + i * LINE_H, 'font-size': 11.2,
+        fill: 'var(--ink)', 'font-weight': n.tier <= 0 ? 650 : 500,
+      });
+      t.textContent = ln;
+      g.appendChild(t);
+    });
+
+    // one bubble per piece of evidence, coloured by kind — a claim's evidence
+    // signature at a glance, so judgment-only claims stand out from tested ones
+    if (n._evRows) {
+      const perRow = Math.floor((NODE_W - PAD * 2) / EV_STEP);
+      const top = n._h - n._evRows * EV_ROW_H + 3;
+      n.evidence.forEach((ev, i) => {
+        const m = DATA.evidence_kinds[ev.kind];
+        const c = el('circle', {
+          class: 'ev-dot',
+          cx: PAD + 4 + (i % perRow) * EV_STEP,
+          cy: top + Math.floor(i / perRow) * EV_ROW_H + EV_R + 1,
+          r: EV_R, fill: m.color, 'fill-opacity': 0.75,
+          stroke: m.color, 'stroke-width': 0.9,
+        });
+        const title = el('title');
+        title.textContent = `${m.label}: ${ev.text}`;
+        c.appendChild(title);
+        g.appendChild(c);
+      });
+    }
+
+    g.addEventListener('click', ev => { ev.stopPropagation(); select(n.id); });
+    // Hover only previews while nothing is locked; a click pins the subgraph.
+    g.addEventListener('mouseenter', () => { if (!state.selected) highlight(n.id); });
+    g.addEventListener('mouseleave', () => { if (!state.selected) clearHighlight(); });
+    gNodes.appendChild(g);
+  }
+
+  fit();
+  if (state.selected && G.byId[state.selected]) applyLock();
+  else if (state.selected) { state.selected = null; showEmpty(); }
+}
+
+// -------------------------------------------------------------- highlight
+
+function related(id) {
+  const acc = new Set([id]);
+  const walk = (key, other) => {
+    const stack = [id];
+    while (stack.length) {
+      const cur = stack.pop();
+      for (const e of G.edges) {
+        if (e[key] === cur && !acc.has(e[other])) { acc.add(e[other]); stack.push(e[other]); }
+      }
+    }
+  };
+  walk('source', 'target');  // everything this claim ultimately supports
+  walk('target', 'source');  // everything that feeds into it
+  return acc;
+}
+
+function highlight(id) {
+  const keep = related(id);
+  svg.querySelectorAll('.node').forEach(g =>
+    g.classList.toggle('dim', !keep.has(g.dataset.id)));
+  svg.querySelectorAll('.edge').forEach(p => {
+    const inSub = keep.has(p.dataset.s) && keep.has(p.dataset.t);
+    p.classList.toggle('dim', !inSub);
+    // the subtree's own connections step up from light grey to bright grey
+    p.classList.toggle('hi', inSub);
+    p.setAttribute('marker-end', inSub ? 'url(#ahh)' : 'url(#ah)');
+  });
+}
+
+function clearHighlight() {
+  svg.querySelectorAll('.edge').forEach(p => {
+    p.classList.remove('dim', 'hi');
+    if (!p.classList.contains('weak')) p.setAttribute('marker-end', 'url(#ah)');
+  });
+  svg.querySelectorAll('.node.dim').forEach(n => n.classList.remove('dim'));
+}
+
+function applyLock() {
+  highlight(state.selected);
+  svg.querySelectorAll('.node').forEach(g =>
+    g.classList.toggle('sel', g.dataset.id === state.selected));
+}
+
+function unlock() {
+  state.selected = null;
+  clearHighlight();
+  svg.querySelectorAll('.node.sel').forEach(g => g.classList.remove('sel'));
+  showEmpty();
+  syncURL();
+}
+
+// ------------------------------------------------------------------ panel
+
+function showEmpty() {
+  tabClaim.innerHTML = `<div class="empty">
+    <p><b>The argument, drawn.</b> Conclusions sit at the top; every claim is placed
+    directly beneath whatever it supports. Claim 1 and its subclaims sit at the very
+    bottom because almost everything terminates there.</p>
+    <p>Dashed edges are counterevidence — the report's own safety-process failures
+    pointing back at premises used elsewhere in it.</p>
+    <p>Click any claim to lock it. Its subtree stays lit and its connections brighten
+    while everything else dims. Open the report from a claim and that window stays open,
+    following along to the right page as you click through the graph.</p>
+  </div>`;
+}
+
+function select(id) {
+  state.selected = id;
+  applyLock();
+  syncURL();
+
+  const n = DATA.nodes.find(x => x.id === id);
+  const sec = DATA.sections[n.section];
+  const st = DATA.strength[n.strength];
+
+  const evHtml = n.evidence.map(e => {
+    const m = DATA.evidence_kinds[e.kind];
+    return `<li><span class="pill" style="background:${m.color}1f;color:${m.color}">${m.label}</span>
+            <span>${esc(e.text)}</span></li>`;
+  }).join('');
+
+  const linkList = arr => arr.length
+    ? `<div class="backlinks">${arr.map(c =>
+        `<button class="backlink" data-goto="${c.id}"><span class="num">${esc(c.num)}</span>${esc(c.title)}</button>`).join('')}</div>`
+    : `<p class="small muted">None.</p>`;
+
+  const feedsIn = DATA.edges.filter(e => e.target === id).map(e => DATA.nodes.find(x => x.id === e.source));
+  const feedsOut = DATA.edges.filter(e => e.source === id).map(e => DATA.nodes.find(x => x.id === e.target));
+
+  tabClaim.innerHTML = `
+    <div class="kicker" style="margin-top:0">${esc(n.num)} · ${esc(sec.short)}${n.page ? ' · p. ' + n.page : ''}</div>
+    <h2>${esc(n.title)}</h2>
+    <p>
+      <span class="pill" style="background:${st.color}1f;color:${st.color}">${st.label} support</span>
+      ${n.risk_term ? `<span class="risk-term">${esc(n.risk_term)}</span>` : ''}
+      ${n.rating ? `<span class="tag">${esc(n.rating)}</span>` : ''}
+      ${n.load_bearing ? '<span class="tag">load-bearing</span>' : ''}
+    </p>
+    <div class="stmt-card" style="border-left-color:${sec.color}">${esc(n.statement)}</div>
+    ${n.page ? `<button class="gotopage" data-page="${n.page}">Read p. ${n.page} in the report →</button>` : ''}
+    ${evHtml ? `<h3>Evidence</h3><ul class="ev">${evHtml}</ul>` : ''}
+    ${n.quote ? `<h3>From the report</h3><blockquote>“${esc(n.quote)}”</blockquote>` : ''}
+    ${n.caveat ? `<div class="caveat"><b>Caveat.</b> ${esc(n.caveat)}</div>` : ''}
+    <h3>Supported by</h3>${linkList(feedsIn)}
+    <h3>This supports</h3>${linkList(feedsOut)}
+  `;
+  tabClaim.scrollTop = 0;
+  followReport(n.page);
+}
+
+// delegated clicks inside the panel
+tabClaim.addEventListener('click', e => {
+  const goto = e.target.closest('[data-goto]');
+  if (goto) {
+    const id = goto.dataset.goto;
+    if (!G.byId[id]) {           // hidden by a filter — clear filters so it can be shown
+      state.sections.clear(); state.depth = 'all'; state.lbOnly = false;
+      buildControls.sync();
+      state.selected = id;
+      render();
+    }
+    select(id);
+    centerOn(id);
+    return;
+  }
+  const page = e.target.closest('[data-page]');
+  if (page) openReport(page.dataset.page);
+});
+
+// ----------------------------------------------------------------- report
+
+// One reusable window, so clicking through the graph never piles up tabs.
+let reportWin = null;
+const reportOpen = () => reportWin && !reportWin.closed;
+
+// Flask serves the PDF locally; the static export points at Anthropic's CDN.
+const REPORT_HREF = window.REPORT_PDF || '/report.pdf';
+
+function openReport(page) {
+  const url = `${REPORT_HREF}#page=${page}`;
+  // A named target reuses the same window. Chrome reads #page= only on document
+  // load, so re-opening the same URL with a new fragment would not move the page —
+  // blank it first to force a genuine navigation, served from HTTP cache.
+  if (reportOpen()) {
+    reportWin.location.replace('about:blank');
+    setTimeout(() => reportWin.location.replace(url), 0);
+    reportWin.focus();
+  } else {
+    reportWin = window.open(url, 'riskreport');
+  }
+}
+
+// Once the report window is open, selecting a claim walks it to that page.
+function followReport(page) {
+  if (page && reportOpen()) openReport(page);
+}
+
+// ------------------------------------------------------------ pan and zoom
+
+function apply() {
+  const root = svg.querySelector('#root');
+  if (root) root.setAttribute('transform', `translate(${view.x},${view.y}) scale(${view.k})`);
+}
+
+function fit() {
+  const r = svg.getBoundingClientRect();
+  if (!r.width || !G || !G.w) return;
+  const padL = document.getElementById('controls').classList.contains('collapsed') ? 60 : 280;
+  const padR = 40, padY = 34;
+  const k = Math.min((r.width - padL - padR) / G.w, (r.height - padY * 2) / G.h, 1.0);
+  view.k = Math.max(k, 0.12);
+  view.x = padL + (r.width - padL - padR - G.w * view.k) / 2;
+  view.y = Math.max(padY, (r.height - G.h * view.k) / 2);
+  apply();
+}
+
+function centerOn(id) {
+  const n = G.byId[id];
+  if (!n) return;
+  const r = svg.getBoundingClientRect();
+  view.x = r.width / 2 - (n._x + NODE_W / 2) * view.k;
+  view.y = r.height / 2 - (n._y + n._h / 2) * view.k;
+  apply();
+}
+
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = svg.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  const nk = Math.min(2.6, Math.max(0.1, view.k * Math.exp(-e.deltaY * 0.0016)));
+  view.x = mx - (mx - view.x) * (nk / view.k);
+  view.y = my - (my - view.y) * (nk / view.k);
+  view.k = nk;
+  apply();
+}, { passive: false });
+
+let drag = null, moved = false;
+svg.addEventListener('mousedown', e => {
+  drag = { x: e.clientX - view.x, y: e.clientY - view.y };
+  moved = false;
+  svg.classList.add('drag');
+});
+window.addEventListener('mousemove', e => {
+  if (!drag) return;
+  if (Math.abs(e.clientX - drag.x - view.x) > 2 || Math.abs(e.clientY - drag.y - view.y) > 2) moved = true;
+  view.x = e.clientX - drag.x; view.y = e.clientY - drag.y; apply();
+});
+window.addEventListener('mouseup', () => { drag = null; svg.classList.remove('drag'); });
+
+// Click on empty canvas releases the lock — but not at the end of a pan.
+svg.addEventListener('click', () => { if (!moved && state.selected) unlock(); });
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && state.selected) unlock();
+});
+
+// -------------------------------------------------- panel collapse / resize
+
+function showPanel() {
+  panel.classList.remove('hidden');
+  resizer.classList.remove('hidden');
+  panelReopen.classList.remove('show');
+  fit();
+}
+function hidePanel() {
+  panel.classList.add('hidden');
+  resizer.classList.add('hidden');
+  panelReopen.classList.add('show');
+  fit();
+}
+document.getElementById('panelClose').onclick = hidePanel;
+panelReopen.onclick = showPanel;
+
+let rz = false;
+resizer.addEventListener('mousedown', e => {
+  rz = true; e.preventDefault();
+  resizer.classList.add('active');
+  document.body.classList.add('resizing');
+});
+window.addEventListener('mousemove', e => {
+  if (!rz) return;
+  const w = Math.min(Math.max(window.innerWidth - e.clientX, 300), window.innerWidth - 360);
+  panel.style.flex = `0 0 ${w}px`;
+  panel.style.width = `${w}px`;
+});
+window.addEventListener('mouseup', () => {
+  if (!rz) return;
+  rz = false;
+  resizer.classList.remove('active');
+  document.body.classList.remove('resizing');
+  fit();
+});
+
+document.getElementById('ctlToggle').onclick = () => {
+  const c = document.getElementById('controls');
+  const collapsed = c.classList.toggle('collapsed');
+  const btn = document.getElementById('ctlToggle');
+  btn.textContent = collapsed ? '☰' : '–';
+  btn.title = collapsed ? 'Show controls' : 'Hide controls';
+  fit();
+};
+
+// ---------------------------------------------------------------- controls
+
+function buildControls() {
+  const box = document.getElementById('secChips');
+  const all = document.createElement('button');
+  all.className = 'chip';
+  all.textContent = 'All';
+  all.onclick = () => { state.sections.clear(); sync(); render(); };
+  box.appendChild(all);
+
+  for (const [id, s] of Object.entries(DATA.sections)) {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.textContent = s.short;
+    b.dataset.sec = id;
+    b.onclick = () => {
+      state.sections.has(id) ? state.sections.delete(id) : state.sections.add(id);
+      sync(); render();
+    };
+    box.appendChild(b);
+  }
+
+  document.querySelectorAll('#depthChips .chip').forEach(b => b.onclick = () => {
+    state.depth = b.dataset.depth; sync(); render();
+  });
+
+  const lb = document.getElementById('lbOnly');
+  lb.onchange = e => { state.lbOnly = e.target.checked; render(); };
+
+  const ev = document.getElementById('showEv');
+  ev.onchange = e => { state.showEv = e.target.checked; sync(); render(); };
+
+  document.getElementById('evLegendRows').innerHTML =
+    Object.values(DATA.evidence_kinds).map(m =>
+      `<div class="legend-line"><span class="swatch dot" style="background:${m.color}"></span>${m.label}</div>`
+    ).join('');
+
+  function sync() {
+    all.classList.toggle('on', state.sections.size === 0);
+    box.querySelectorAll('[data-sec]').forEach(b => {
+      const on = state.sections.has(b.dataset.sec);
+      b.classList.toggle('on', on);
+      b.style.background = on ? DATA.sections[b.dataset.sec].color : '';
+    });
+    document.querySelectorAll('#depthChips .chip').forEach(x =>
+      x.classList.toggle('on', x.dataset.depth === state.depth));
+    lb.checked = state.lbOnly;
+    ev.checked = state.showEv;
+    document.getElementById('evLegend').hidden = !state.showEv;
+  }
+  buildControls.sync = sync;
+  sync();
+}
+
+// ------------------------------------------------------------------- boot
+
+// The static export inlines the payload; under Flask we fetch it.
+const embedded = document.getElementById('graph-data');
+const loadData = embedded
+  ? Promise.resolve(JSON.parse(embedded.textContent))
+  : fetch('/api/graph').then(r => r.json());
+
+loadData.then(d => {
+  DATA = d;
+  buildControls();
+  showEmpty();
+  render();
+  if (state.selected) { select(state.selected); centerOn(state.selected); }
+  window.addEventListener('resize', () => fit());
+});
+
+</script>
+</body>
+</html>
