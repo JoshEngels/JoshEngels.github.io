@@ -668,6 +668,7 @@ def main():
     copy_images_2()
     copy_standalone_page("chess")
     copy_standalone_page("risk_report_plot")
+    copy_standalone_page("azspcs-metr-dump")
     generate_external_link_redirects()
     generate_talk_pages()
 
