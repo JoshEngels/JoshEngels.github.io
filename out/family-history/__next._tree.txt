@@ -1,4 +1,4 @@
-:HL["/family-history/_next/static/chunks/379_ps2qqzqnq.css","style"]
-:HL["/family-history/style.css?v=cce354ea5ccc","style"]
+:HL["/family-history/_next/static/chunks/3t9vgcyxp_rv1.css","style"]
+:HL["/family-history/style.css?v=9dbdf3bdd9a8","style"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"cce354ea5ccc","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"9dbdf3bdd9a8","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
