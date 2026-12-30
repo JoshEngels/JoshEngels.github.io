@@ -155,8 +155,12 @@ class ImportTests(unittest.TestCase):
         self.write("index.html", INDEX.replace('"note":', '"person":{"img":""},"note":'))
         self.invoke("--check")
 
+    def test_next_runtime_placeholders(self):
+        self.write("_next/main.js", "`/ROOT/${e}`; `file:///${encodeURIComponent(t)}`")
+        self.invoke("--check")
+
     def test_markers(self):
-        for marker in ("/engels-stahler/", "dengels0070.github.io", "file://",
+        for marker in ("/engels-stahler/", "dengels0070.github.io", "file:///etc/x",
                        "/Users/", "/root/", "/home/"):
             for ext in ("html", "css", "js", "json", "txt"):
                 path = self.write("bad." + ext, marker)

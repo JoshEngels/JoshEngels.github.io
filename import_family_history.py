@@ -15,7 +15,8 @@ PREFIX = "/family-history/"
 TEXT = set("html css js json txt".split())
 ALLOWED = TEXT | set("jpg jpeg png svg ttf woff woff2 ico webp".split())
 BLOCKED = set("archive.json package.json pnpm-lock.yaml project_notes.md agents.md claude.md readme.md cname".split())
-MARKERS = ("/engels-stahler/", "dengels0070.github.io", "file://", "/users/", "/root/", "/home/")
+# Real local paths only: Next.js's own runtime contains "/ROOT/" and "file:///${...}".
+MARKERS = re.compile(r"/engels-stahler/|(?i:dengels0070\.github\.io)|(?i:file:///?[a-z0-9])|/Users/|/root/|/home/")
 FILE_LIMIT, EXPORT_LIMIT, SITE_LIMIT = 95_000_000, 700_000_000, 950_000_000
 CSS_URL = re.compile(r"""\burl\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^'")]*))\s*\)""", re.I)
 
@@ -170,10 +171,9 @@ def validate(source, out, dest):
         if ext not in TEXT:
             continue
         text = data.decode("utf-8")
-        lower = text.lower()
-        for marker in MARKERS:
-            if marker in lower:
-                raise ValueError(f"{name}: forbidden marker {marker}")
+        marker = MARKERS.search(text)
+        if marker:
+            raise ValueError(f"{name}: forbidden marker {marker[0]}")
         if name == "version.json":
             version = parse_json(text, name)
             if (not isinstance(version, dict) or set(version) != {"build"}
