@@ -1,0 +1,4 @@
+:HL["/family-history/_next/static/chunks/3jtksx1aromv0.css","style"]
+:HL["/family-history/style.css?v=0842b6a9c0a7","style"]
+1:[["children",{"s":"__PAGE__","h":160}]]
+0:{"b":"0842b6a9c0a7","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
