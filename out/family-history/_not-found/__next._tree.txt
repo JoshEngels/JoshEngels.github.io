@@ -1,5 +1,5 @@
 :HL["/family-history/_next/static/chunks/3zdglt2tjk7q3.css","style"]
-:HL["/family-history/style.css?v=cb28e2c8133f","style"]
+:HL["/family-history/style.css?v=7f90ec75462c","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"cb28e2c8133f","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"7f90ec75462c","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
